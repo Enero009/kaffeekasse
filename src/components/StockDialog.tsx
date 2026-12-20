@@ -1,0 +1,116 @@
+import { useState } from 'react'
+import { PackageMinus, PackagePlus, Pencil } from 'lucide-react'
+import { toast } from 'sonner'
+import { Stepper } from '@/components/ProductDialog'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { formatCents, parseEuroToCents } from '@/lib/money'
+import { category, packs, stockErrorText } from '@/lib/stock'
+import { supabase } from '@/lib/supabase'
+import type { Product } from '@/lib/types'
+
+/** Nach dem Scan bzw. Antippen einer Karte: „Eingekauft“ oder „Aufgebraucht“. */
+export function StockDialog({
+  product,
+  startWithPurchase = false,
+  onClose,
+  onDone,
+  onEdit,
+}: {
+  product: Product | null
+  startWithPurchase?: boolean
+  onClose: () => void
+  onDone: () => void
+  onEdit: (p: Product) => void
+}) {
+  const [mode, setMode] = useState<'wahl' | 'einkauf'>(startWithPurchase ? 'einkauf' : 'wahl')
+  const [qty, setQty] = useState(1)
+  const [price, setPrice] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  function close() {
+    setMode('wahl')
+    setQty(1)
+    setPrice('')
+    onClose()
+  }
+
+  async function move(delta: number, reason: 'einkauf' | 'verbrauch', price_cents: number | null) {
+    if (!product) return
+    setBusy(true)
+    const { error } = await supabase.from('stock_movements').insert({ product_id: product.id, delta, reason, price_cents })
+    setBusy(false)
+    if (error) return toast.error(stockErrorText(error.message))
+    toast.success(
+      reason === 'einkauf'
+        ? `${product.name}: +${delta} eingekauft${price_cents ? ` (${formatCents(price_cents, { sign: false })} aus der Kasse)` : ''}`
+        : `${product.name}: 1 aufgebraucht`,
+    )
+    onDone()
+    close()
+  }
+
+  async function purchase() {
+    let cents: number | null = null
+    if (price.trim()) {
+      cents = parseEuroToCents(price)
+      if (cents === null || cents < 0) return toast.error('Preis ist kein gültiger Betrag.')
+    }
+    await move(qty, 'einkauf', cents)
+  }
+
+  // Beim Öffnen mit startWithPurchase direkt Einkauf zeigen
+  const shownMode = startWithPurchase && mode === 'wahl' ? 'einkauf' : mode
+
+  return (
+    <Dialog open={product !== null} onOpenChange={(o) => !o && close()}>
+      <DialogContent>
+        {product && (
+          <>
+            <DialogTitle>{product.name}</DialogTitle>
+            <div className="mb-4 flex items-center gap-3">
+              {product.image_url ? (
+                <img src={product.image_url} alt="" className="size-16 rounded-lg bg-white object-contain p-1" />
+              ) : (
+                <div className="flex size-16 items-center justify-center rounded-lg bg-muted text-3xl">{category(product.category).emoji}</div>
+              )}
+              <div className="min-w-0 text-sm">
+                <div className="text-muted-foreground">{[product.brand, product.package_size].filter(Boolean).join(' · ') || category(product.category).label}</div>
+                <div className="font-semibold">Bestand: {packs(product.stock)}</div>
+              </div>
+              <Button variant="ghost" size="icon" className="ml-auto shrink-0" onClick={() => onEdit(product)} aria-label="Produkt bearbeiten">
+                <Pencil />
+              </Button>
+            </div>
+
+            {shownMode === 'wahl' ? (
+              <div className="grid grid-cols-2 gap-3">
+                <Button size="lg" className="h-24 flex-col text-base" onClick={() => setMode('einkauf')}>
+                  <PackagePlus className="size-7!" /> Eingekauft
+                </Button>
+                <Button size="lg" variant="secondary" className="h-24 flex-col text-base" disabled={busy || product.stock <= 0} onClick={() => move(-1, 'verbrauch', null)}>
+                  <PackageMinus className="size-7!" /> Aufgebraucht
+                </Button>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-4">
+                <div className="flex items-center justify-between">
+                  <Label>Anzahl Packungen</Label>
+                  <Stepper value={qty} onChange={setQty} />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="price">Bezahlt aus der Kasse (€, optional)</Label>
+                  <Input id="price" inputMode="decimal" placeholder="z. B. 12,99 – Gesamtbetrag" value={price} onChange={(e) => setPrice(e.target.value)} />
+                  <p className="text-xs text-muted-foreground">Wird vom Kassenstand abgezogen. Leer lassen, wenn jemand privat bezahlt hat.</p>
+                </div>
+                <Button size="lg" onClick={purchase} disabled={busy}>+{qty} einbuchen</Button>
+              </div>
+            )}
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}

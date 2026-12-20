@@ -1,0 +1,120 @@
+// Browser-Test Phase 3 (Vorrat + Scanner) – gleiche Umgebung wie e2e.cjs.
+// Aufruf: node e2e/e2e-phase3.cjs <screenshot-ordner> <barcode.y4m>
+const { chromium } = require('playwright');
+const crypto = require('crypto');
+const [OUT, VIDEO] = process.argv.slice(2);
+const SECRET = 'e2e-test-secret-that-is-at-least-32-chars-long';
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+function jwt(sub) {
+  const h = b64({ alg: 'HS256', typ: 'JWT' }), p = b64({ sub, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 });
+  return `${h}.${p}.${crypto.createHmac('sha256', SECRET).update(`${h}.${p}`).digest('base64url')}`;
+}
+const ADMIN = '00000000-0000-0000-0000-00000000000a', TEAM = '00000000-0000-0000-0000-00000000000b';
+let failed = 0;
+const check = (ok, name) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`); };
+
+async function open(browser, sub) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, permissions: ['camera'] });
+  const token = jwt(sub);
+  await ctx.addInitScript(([t, sub]) => localStorage.setItem('sb-localhost-auth-token', JSON.stringify({
+    access_token: t, refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600,
+    user: { id: sub, email: 'x@example.org', aud: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '' } })), [token, sub]);
+  // Open Food Facts simulieren (im Test kein Internet)
+  await ctx.route('https://world.openfoodfacts.org/**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({
+    status: 1, product: { product_name: 'Crema ganze Bohne', brands: 'Teströsterei', quantity: '1 kg', categories_tags: ['en:beverages', 'en:coffees', 'en:coffee-beans'] } }) }));
+  const p = await ctx.newPage();
+  p.on('dialog', (d) => d.accept());
+  p.on('pageerror', (e) => console.log('PAGEERROR', e.message));
+  return p;
+}
+const cash = async (p) => {
+  const box = p.locator('text=Kassenstand').locator('..');
+  await box.getByText('€').waitFor();
+  return (await box.innerText()).split('\n').pop().trim();
+};
+
+(async () => {
+  const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${VIDEO}`] });
+  const p = await open(browser, ADMIN);
+  await p.goto('http://localhost:5173/');
+  await p.getByText('Kassenstand').waitFor();
+  const cashBefore = await cash(p);
+
+  await p.goto('http://localhost:5173/vorrat');
+  await p.getByText('Noch keine Produkte').waitFor();
+  await p.screenshot({ path: `${OUT}/p3-01-leer.png` });
+
+  // 1. Unbekanntes Produkt scannen
+  await p.getByRole('button', { name: 'Scannen' }).click();
+  await p.waitForTimeout(1500);
+  await p.screenshot({ path: `${OUT}/p3-02-kamera.png` });
+  await p.getByText('Neues Produkt').waitFor({ timeout: 20000 });
+  check(true, 'Barcode aus Kamerabild erkannt (WASM-Erkennung)');
+  check((await p.getByLabel('Name').inputValue()) === 'Crema ganze Bohne', 'Name aus Open Food Facts vorausgefüllt');
+  check((await p.getByLabel('Barcode (EAN)').inputValue()) === '4006067084256', 'EAN übernommen');
+  check((await p.getByRole('button', { name: '☕ Kaffeebohnen' }).getAttribute('class')).includes('bg-primary'), 'Kategorie Kaffeebohnen geraten');
+  await p.screenshot({ path: `${OUT}/p3-03-neu.png` });
+  await p.getByRole('button', { name: 'Anlegen' }).click();
+
+  // 2. Direkt Einkauf: 2 Packungen für 25,98 €
+  await p.getByRole('button', { name: 'mehr' }).click();
+  await p.getByLabel('Bezahlt aus der Kasse (€, optional)').fill('25,98');
+  await p.screenshot({ path: `${OUT}/p3-04-einkauf.png` });
+  await p.getByRole('button', { name: '+2 einbuchen' }).click();
+  await p.getByText('2 Packungen').waitFor();
+  check(true, 'Einkauf +2 → Bestand 2');
+
+  // 3. Gleiches Produkt nochmal scannen → bekannt → Aufgebraucht
+  await p.getByRole('button', { name: 'Scannen' }).click();
+  await p.getByRole('button', { name: 'Aufgebraucht' }).waitFor({ timeout: 20000 });
+  check(true, 'Bekannte EAN → Auswahl Eingekauft/Aufgebraucht');
+  await p.getByRole('button', { name: 'Aufgebraucht' }).click();
+  await p.getByText('1 Packung', { exact: true }).waitFor();
+  check(true, 'Aufgebraucht → Bestand 1');
+
+  // 4. Mindestbestand 2 → Nachkaufen-Hinweis; −1 → leer
+  await p.getByText('Crema ganze Bohne').first().click();
+  await p.getByRole('button', { name: 'Produkt bearbeiten' }).click();
+  await p.getByRole('button', { name: 'mehr' }).click(); // Mindestbestand 1 → 2
+  await p.getByRole('button', { name: 'Speichern' }).click();
+  await p.getByText('Nachkaufen:').waitFor();
+  check(true, 'Unter Mindestbestand → „Nachkaufen“');
+  await p.getByRole('button', { name: 'Crema ganze Bohne −1' }).click();
+  await p.getByText('Leer – nachkaufen!').waitFor();
+  check(await p.getByRole('button', { name: 'Crema ganze Bohne −1' }).isDisabled(), 'Leer → −1 gesperrt');
+  await p.screenshot({ path: `${OUT}/p3-05-vorrat.png`, fullPage: true });
+
+  // 5. Manuelles Produkt ohne Barcode
+  await p.getByRole('button', { name: 'Produkt' }).click();
+  await p.getByLabel('Name').fill('Vollmilch 1,5 %');
+  await p.getByRole('button', { name: '🥛 Milch' }).click();
+  await p.getByRole('button', { name: 'Anlegen' }).click();
+  await p.getByRole('button', { name: '+1 einbuchen' }).click();
+  await p.getByText('🥛 Milch').waitFor();
+  check(true, 'Produkt ohne Barcode angelegt und eingebucht');
+
+  // 6. Kassenstand und Startseiten-Hinweis
+  await p.goto('http://localhost:5173/');
+  await p.getByText('Nachkaufen:').waitFor();
+  const cashAfter = await cash(p);
+  check(cashBefore === '90,00 €' && cashAfter === '64,02 €', `Einkauf mindert Kasse (${cashBefore} → ${cashAfter})`);
+  await p.screenshot({ path: `${OUT}/p3-06-start.png` });
+
+  // 7. Storno des Einkaufs → Kasse zurück (Bestand 0, Einkauf +2 → würde negativ → abgelehnt)
+  await p.goto('http://localhost:5173/vorrat');
+  await p.getByText('Letzte Lagerbuchungen').waitFor();
+  const rows = p.locator('li', { hasText: 'Aufgebraucht' });
+  await rows.first().getByRole('button', { name: 'Stornieren' }).click();
+  await p.getByText('Storniert', { exact: true }).waitFor();
+  check(await p.getByText('1 Packung', { exact: true }).first().isVisible(), 'Storno „Aufgebraucht“ → Bestand wieder 1');
+
+  // 8. Viewer
+  const v = await open(browser, TEAM);
+  await v.goto('http://localhost:5173/vorrat');
+  await v.getByText('Crema ganze Bohne').first().waitFor();
+  check(!(await v.getByRole('button', { name: 'Scannen' }).count()) && !(await v.getByRole('button', { name: /−1$/ }).count()), 'Viewer: kein Scannen, keine ±1');
+  await v.screenshot({ path: `${OUT}/p3-07-viewer.png` });
+
+  await browser.close();
+  process.exit(failed ? 1 : 0);
+})().catch((e) => { console.log('FAIL Exception', e.message.split('\n')[0]); process.exit(1); });

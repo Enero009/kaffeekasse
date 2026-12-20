@@ -67,3 +67,30 @@ export type Employee = {
   last_name: string
   active: boolean
 }
+
+export type Category = 'bohnen' | 'milch' | 'zucker' | 'sonstiges'
+
+export type Product = {
+  id: string
+  barcode: string | null
+  name: string
+  brand: string | null
+  category: Category
+  package_size: string | null
+  image_url: string | null
+  stock: number
+  min_stock: number
+  watched: boolean
+  active: boolean
+}
+
+export type StockMovement = {
+  id: string
+  product_id: string
+  delta: number
+  reason: 'einkauf' | 'verbrauch' | 'korrektur'
+  price_cents: number | null
+  created_at: string
+  reversed_at: string | null
+  products?: { name: string } | null
+}

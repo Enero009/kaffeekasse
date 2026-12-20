@@ -26,6 +26,10 @@ npx vite --port 5173 &
 
 # 3. Test (Screenshots landen im angegebenen Ordner)
 node e2e/e2e.cjs /tmp/screens
+
+# Phase 3 (Vorrat + Scanner mit simulierter Kamera, die einen echten EAN-13-Barcode zeigt)
+python3 e2e/make_barcode_video.py 400606708425 /tmp/barcode.y4m
+node e2e/e2e-phase3.cjs /tmp/screens /tmp/barcode.y4m
 ```
 
 Vor jedem erneuten Lauf `psql -d kk_e2e -f e2e/seed.sql` (setzt die Testdaten zurück).

@@ -29,6 +29,8 @@ export default defineConfig({
       workbox: {
         // Supabase-Daten nie aus dem Cache liefern
         navigateFallbackDenylist: [/^\/rest\//, /^\/auth\//],
+        // Scanner (≈1 MB) nur laden, wenn ein Admin wirklich scannt
+        globIgnores: ['**/zxing_reader-*.wasm', '**/Scanner-*.js'],
       },
     }),
   ],
