@@ -7,6 +7,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
+/** Häufige Supabase-Fehler verständlich auf Deutsch; der Originaltext steht klein darunter. */
+function loginErrorText(msg: string): string {
+  const m = msg.toLowerCase()
+  if (m.includes('invalid login credentials')) return 'E-Mail oder Passwort falsch.'
+  if (m.includes('email not confirmed')) return 'Konto noch nicht bestätigt (in Supabase „Auto Confirm“ vergessen?).'
+  if (m.includes('email logins are disabled') || m.includes('provider is not enabled'))
+    return 'Anmeldung per E-Mail ist in Supabase ausgeschaltet.'
+  if (m.includes('invalid api key') || m.includes('no api key')) return 'Der Supabase-Schlüssel in Netlify stimmt nicht.'
+  if (m.includes('failed to fetch') || m.includes('network')) return 'Keine Verbindung zu Supabase (URL in Netlify prüfen).'
+  if (m.includes('rate limit')) return 'Zu viele Versuche – bitte kurz warten.'
+  return 'Anmeldung fehlgeschlagen.'
+}
+
 export function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -17,7 +30,7 @@ export function LoginPage() {
     setBusy(true)
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
     setBusy(false)
-    if (error) toast.error('Anmeldung fehlgeschlagen. E-Mail oder Passwort falsch?')
+    if (error) toast.error(loginErrorText(error.message), { description: error.message, duration: 10000 })
   }
 
   async function sendMagicLink() {
