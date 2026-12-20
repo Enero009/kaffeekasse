@@ -19,15 +19,16 @@ insert into prices (item, price_cents) values ('kaffee', 60);
 select book_drink((select id from employees where first_name='Anna'), 'kaffee');
 select t(bal('Anna') = -60 and bal('Stefan') = -180, 'neuer Preis gilt nur für neue Buchungen');
 
--- Runde vom Guthaben: frühere Getränke heute werden gratis umgebucht
+-- Runde vom Guthaben: an Runden-Tagen werden keine Striche gemacht.
+-- Schon gebuchte Striche bleiben bezahlt, neue Striche kosten normal.
 select create_round((select id from employees where first_name='Marcel'), 'geburtstag', false, 'Torte!');
 select t(bal('Marcel') = -1000, 'Runde vom Guthaben: Sponsor -10 €');
-select t(bal('Stefan') = 0 and bal('Anna') = 0, 'heutige Getränke vor der Runde werden gratis');
-select t((select count(*) from bookings where reversed_at is not null and type in ('kaffee','tee')) = 5, 'Originalbuchungen bleiben storniert sichtbar');
+select t(bal('Stefan') = -180 and bal('Anna') = -60, 'Striche vor der Runde bleiben bezahlt');
+select t((select count(*) from bookings where reversed_at is not null) = 0, 'Runde storniert/ändert keine Buchungen');
 select book_drink((select id from employees where first_name='Anna'), 'kaffee') from generate_series(1,3);
-select t(bal('Anna') = 0, '3 Kaffee während der Runde kosten 0 €');
-select t((select count(*) from bookings where type='kaffee' and round_id is not null and reversed_at is null) = 7, 'Getränke sind mit der Runde verknüpft');
-select t((select kaffee_count from round_overview) = 7 and (select tee_count from round_overview) = 1, 'Runden-Übersicht zählt Kaffee/Tee');
+select t(bal('Anna') = -240, 'Strich trotz Runde wird normal berechnet');
+select t((select count(*) from bookings where type in ('kaffee','tee') and round_id is not null) = 0, 'Striche werden nicht mit der Runde verknüpft');
+select t((select count(*) from round_overview) = 1, 'Runden-Übersicht zeigt die Runde');
 select t((select cash_cents from cash_balance) = 0, 'Runde vom Guthaben ändert Kasse nicht');
 
 do $$ begin perform create_round((select id from employees where first_name='Anna'), 'einstand', true); perform t(false,'zweite Runde'); exception when unique_violation then perform t(true,'zweite Runde am selben Tag abgelehnt'); end $$;
@@ -37,7 +38,7 @@ do $$ begin update bookings set reversed_at = now() where type='runde'; perform 
 select reverse_round((select id from rounds));
 select t(bal('Marcel') = 0, 'Runde stornieren gibt Sponsor 10 € zurück');
 select book_drink((select id from employees where first_name='Anna'), 'kaffee');
-select t(bal('Anna') = -60, 'nach Storno kostet Kaffee wieder');
+select t(bal('Anna') = -300, 'nach Storno kostet Kaffee weiterhin normal');
 
 -- Neue Runde bar (nach Storno erlaubt)
 select create_round((select id from employees where first_name='Marcel'), 'einstand', true);
@@ -47,7 +48,7 @@ select t((select amount_cents from rounds where reversed_at is null) = 1000, 'Be
 
 -- Spende mit Anlass
 insert into bookings (employee_id, type, amount_cents, occasion, note) select id, 'spende', 2000, 'abschied', 'Danke!' from employees where first_name='Stefan';
-select t(bal('Stefan') = 0 and (select cash_cents from cash_balance) = 3000, 'Spende: Kasse +20 €, Guthaben gleich');
+select t(bal('Stefan') = -180 and (select cash_cents from cash_balance) = 3000, 'Spende: Kasse +20 €, Guthaben gleich');
 reset role;
 
 -- Viewer

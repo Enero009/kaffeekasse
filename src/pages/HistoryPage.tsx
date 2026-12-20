@@ -108,7 +108,7 @@ function DonationsTab() {
         date: r.day,
         emoji: o.emoji,
         text: `${r.sponsor_first_name} hat Kaffee ausgegeben${o.value === 'sonstiges' ? '' : ` (${o.label})`}`,
-        sub: `${formatDay(r.day)} · ${r.kaffee_count} ☕ ${r.tee_count} 🍵${r.note ? ` · ${r.note}` : ''}`,
+        sub: `${formatDay(r.day)}${r.note ? ` · ${r.note}` : ''}`,
       })
     }
     return list.sort((a, b) => b.date.localeCompare(a.date))
@@ -136,7 +136,7 @@ function RoundsTab() {
   const rounds = useRounds()
 
   async function reverse(r: RoundOverview) {
-    if (!window.confirm(`Runde vom ${formatDay(r.day)} stornieren? Die schon gratis gebuchten Getränke bleiben gratis.`)) return
+    if (!window.confirm(`Runde vom ${formatDay(r.day)} stornieren? Bei „vom Guthaben“ bekommt die Person den Betrag zurück, bei „bar“ sinkt der Kassenstand.`)) return
     const { error } = await supabase.rpc('reverse_round', { p_round_id: r.id })
     if (error) return toast.error('Storno fehlgeschlagen: ' + error.message)
     toast.success('Runde storniert')
@@ -161,10 +161,6 @@ function RoundsTab() {
                 {formatDay(r.day)} · {formatCents(r.amount_cents, { sign: false })} {r.paid_cash ? 'bar' : 'vom Guthaben'}
                 {r.note && ` · ${r.note}`}
               </div>
-            </div>
-            <div className="tabular shrink-0 text-right text-sm">
-              <div>{r.kaffee_count} ☕</div>
-              <div>{r.tee_count} 🍵</div>
             </div>
             {isAdmin && !reversed && (
               <Button variant="ghost" size="icon" className="size-9 shrink-0" onClick={() => reverse(r)} aria-label="Runde stornieren">

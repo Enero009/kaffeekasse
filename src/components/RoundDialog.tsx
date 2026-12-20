@@ -95,7 +95,7 @@ export function RoundDialog({
             />
             <p className="text-xs text-muted-foreground">
               {pay === 'bar' ? 'Kassenstand steigt, Guthaben bleibt gleich.' : 'Wird vom Guthaben der Person abgebucht.'} An diesem
-              Tag sind alle Kaffees und Tees gratis – auch die schon gebuchten.
+              Tag ist Kaffee und Tee für alle frei – es werden keine Striche gemacht. Schon gemachte Striche bleiben bestehen.
             </p>
           </div>
           <Button size="lg" onClick={submit} disabled={busy}>Runde starten</Button>

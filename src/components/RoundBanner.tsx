@@ -11,7 +11,7 @@ export function RoundBanner({ round }: { round: RoundOverview }) {
         {o.emoji} {o.label}
       </div>
       <div className="text-sm text-muted-foreground">
-        Kaffee und Tee sind heute gratis{round.note ? ` · ${round.note}` : ''}
+        Kaffee und Tee sind heute frei – bitte keine Striche machen{round.note ? ` · ${round.note}` : ''}
       </div>
     </div>
   )

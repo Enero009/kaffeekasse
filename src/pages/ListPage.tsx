@@ -80,12 +80,20 @@ export function ListPage() {
   }
 
   async function book(e: EmployeeBalance, item: 'kaffee' | 'tee') {
+    // An einem Runden-Tag macht niemand Striche. Wer trotzdem bucht, zahlt normal.
+    if (round.data) {
+      const sponsor = round.data.sponsor_first_name
+      const ok = window.confirm(
+        `Heute gibt ${sponsor} Kaffee aus – es werden keine Striche gemacht.\n\nTrotzdem ${item === 'kaffee' ? 'Kaffee' : 'Tee'} für ${e.first_name} buchen? Wird normal berechnet.`,
+      )
+      if (!ok) return
+    }
     const { data, error } = await supabase.rpc('book_drink', { p_employee_id: e.employee_id, p_item: item }).single<Booking>()
     if (error || !data) return toast.error('Buchung fehlgeschlagen: ' + (error?.message ?? 'unbekannt'))
     if ('vibrate' in navigator) navigator.vibrate(30)
     reloadMoney()
     const what = item === 'kaffee' ? '☕ Kaffee' : '🍵 Tee'
-    toast(`${what} für ${e.first_name} gebucht${data.amount_cents === 0 ? ' (gratis)' : ''}`, {
+    toast(`${what} für ${e.first_name} gebucht`, {
       duration: 5000,
       action: {
         label: 'Rückgängig',

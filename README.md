@@ -9,7 +9,7 @@ Die vollständige Spezifikation steht in `CLAUDE.md`.
 - Strichliste mit Zählstrich-SVG (5er-Bündel), Zahl klein daneben, Gratis-Striche gold
 - Schnellbuchung +☕ / +🍵 mit „Rückgängig“ (5 s), Preis kommt aus der Datenbank
 - Detailseite je Person: Einzahlung (5/10/20 €/frei), Spende mit Anlass, Korrektur, Übertrag Papierliste, Storno, Name ändern, deaktivieren
-- „Kaffee ausgeben“ (10-€-Runde, bar oder vom Guthaben) mit Banner für alle; an dem Tag ist alles gratis – auch schon gebuchte Getränke werden umgebucht
+- „Kaffee ausgeben“ (10-€-Runde, bar oder vom Guthaben) mit Banner für alle; an dem Tag werden keine Striche gemacht (Kaffee ist frei). Schon gemachte Striche bleiben bezahlt, ein Strich trotz Runde kostet normal (mit Rückfrage)
 - Verlauf: alle Buchungen mit Filter, „Spenden & Runden“, Runden-Übersicht mit Kaffee/Tee-Zahl und Storno
 - Einstellungen: Preise (mit Historie), Betrag „Kaffee ausgeben“, Mitarbeiter aktivieren/deaktivieren, CSV-Import der Namensliste mit altem Stand
 - Liste aktualisiert sich, wenn man die App wieder öffnet
@@ -76,9 +76,9 @@ Bereits eingespielte Dateien nicht noch einmal ausführen – nur die neuen.
 3. Im Toast **Rückgängig** tippen → Strich und Betrag verschwinden wieder.
 4. Auf „Anna Zeller“ tippen → **Einzahlung 5 €** → +3,20 €, Zeile nicht mehr rot.
 5. **Kaffee ausgeben** → Marcel, 🎂 Geburtstag, bar → Banner oben, Kassenstand +10 €.
-   Annas Kaffees von heute sind jetzt gratis (gold), ihr Guthaben steigt entsprechend.
-   Weitere Kaffees heute kosten 0 €. Der Button „Kaffee ausgeben“ ist für heute weg.
-6. Verlauf → Runden → Runde stornieren → Banner weg, Kaffee kostet wieder.
+   Annas Striche von heute bleiben bezahlt. Tippt man heute auf +☕, fragt die App nach („trotzdem buchen?“)
+   und berechnet den Strich normal. Der Button „Kaffee ausgeben“ ist für heute weg.
+6. Verlauf → Runden → Runde stornieren → Banner weg, Kasse −10 €.
 7. Einstellungen → Kaffeepreis 0,60 € → alte Buchungen bleiben bei 0,50 €.
 8. Mit dem Team-Konto: gleiche Liste, Banner sichtbar, aber keine Buttons.
 

@@ -1,6 +1,7 @@
 const { chromium } = require('playwright');
 const crypto = require('crypto');
 const OUT = process.argv[2];
+let dialogs = 0;
 const SECRET = 'e2e-test-secret-that-is-at-least-32-chars-long';
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 function jwt(sub) {
@@ -17,7 +18,7 @@ async function page(browser, sub, email) {
     access_token: t, refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600,
     user: { id: sub, email, aud: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '' } })), [token, sub, email]);
   const p = await ctx.newPage();
-  p.on('dialog', (d) => d.accept());
+  p.on('dialog', (d) => { dialogs++; d.accept(); });
   p.on('pageerror', (e) => console.log('PAGEERROR', e.message));
   if (process.env.DBG) p.on('response', (r) => r.url().includes('54321') && console.log('  ', r.status(), r.url().slice(0, 140)));
   return { p, token };
@@ -60,7 +61,9 @@ const balanceOf = async (p, name) => (await row(p, name).locator('span').first()
     await p.waitForTimeout(300);
   }
   await p.waitForTimeout(600);
-  check((await balanceOf(p, 'Stefan Bauer')) === stefanBefore, `3 Kaffee in der Runde gratis (${stefanBefore})`);
+  // Runden-Tag: Rückfrage wird bestätigt (dialog-Handler), Strich kostet normal
+  check((await balanceOf(p, 'Stefan Bauer')) === '−3,30 €', `Striche trotz Runde normal berechnet (${stefanBefore} → ${await balanceOf(p, 'Stefan Bauer')})`);
+  check(dialogs === 3, `Rückfrage bei jedem Strich am Runden-Tag (${dialogs}×)`);
   await p.screenshot({ path: `${OUT}/03-liste-runde.png` });
 
   // Zweite Runde: Button weg (Banner da)

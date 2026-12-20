@@ -90,7 +90,8 @@ Supabase → **Authentication → URL Configuration** → **Site URL** = deine V
 5. Im kurzen Hinweis oben **Rückgängig** tippen → der letzte Strich verschwindet.
 6. Auf **Anna Zeller** tippen → **Einzahlung** → **5 €** → **Buchen** → +3,50 €, nicht mehr rot (der Tee wurde ja rückgängig gemacht).
 7. Zurück → **Kaffee ausgeben** → Marcel, 🎂 Geburtstag, **Bar bezahlt** → Runde starten.
-   Oben erscheint das Banner, der Kassenstand steigt um 10 €, Kaffees heute sind gratis (goldene Striche).
+   Oben erscheint das Banner, der Kassenstand steigt um 10 €. An diesem Tag werden keine Striche gemacht –
+   tippt man trotzdem auf +☕, fragt die App nach und berechnet den Strich normal.
 8. **Verlauf** → Runden → Runde stornieren, falls das nur ein Test war.
 9. Abmelden (Pfeil oben rechts) → mit dem **Team-Konto** anmelden → gleiche Liste, aber keine Knöpfe.
 
