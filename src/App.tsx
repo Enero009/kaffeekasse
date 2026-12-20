@@ -1,9 +1,11 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
-import { History, Package, Tag } from 'lucide-react'
+import { Package, Tag } from 'lucide-react'
 import { AuthProvider, useAuth } from '@/auth/AuthProvider'
 import { Layout } from '@/components/Layout'
 import { Skeleton } from '@/components/ui/skeleton'
 import { supabaseConfigured } from '@/lib/supabase'
+import { EmployeePage } from '@/pages/EmployeePage'
+import { HistoryPage } from '@/pages/HistoryPage'
 import { ListPage } from '@/pages/ListPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
@@ -28,7 +30,8 @@ function AppRoutes() {
         <Route index element={<ListPage />} />
         <Route path="vorrat" element={<PlaceholderPage icon={<Package />} title="Vorrat" text="Vorrat mit Barcode-Scanner folgt in Phase 3." />} />
         <Route path="angebote" element={<PlaceholderPage icon={<Tag />} title="Angebote" text="Angebote der Woche folgen in Phase 4." />} />
-        <Route path="verlauf" element={<PlaceholderPage icon={<History />} title="Verlauf" text="Buchungsverlauf folgt in Phase 2." />} />
+        <Route path="verlauf" element={<HistoryPage />} />
+        <Route path="mitarbeiter/:id" element={<EmployeePage />} />
         <Route path="einstellungen" element={isAdmin ? <SettingsPage /> : <Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

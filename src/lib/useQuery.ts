@@ -1,22 +1,36 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-/** Minimaler Daten-Hook: lädt beim Start, `reload()` lädt neu, Fehler als Toast. */
-export function useQuery<T>(fn: () => PromiseLike<{ data: T | null; error: { message: string } | null }>, deps: unknown[] = []) {
+type Result<T> = PromiseLike<{ data: T | null; error: { message: string } | null }>
+
+/**
+ * Minimaler Daten-Hook: lädt beim Start und wenn die App wieder in den Vordergrund kommt
+ * (Handy entsperrt, Tab gewechselt). `reload()` lädt manuell neu. Fehler als Toast.
+ */
+export function useQuery<T>(fn: () => Result<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null)
   const [loading, setLoading] = useState(true)
-
-  const load = useCallback(fn, deps)
+  const fnRef = useRef(fn)
+  useEffect(() => {
+    fnRef.current = fn
+  })
 
   const reload = useCallback(async () => {
-    const { data, error } = await load()
+    const { data, error } = await fnRef.current()
     if (error) toast.error('Laden fehlgeschlagen: ' + error.message)
     else setData(data)
     setLoading(false)
-  }, [load])
+  }, [])
+
+  const depsKey = JSON.stringify(deps)
+  useEffect(() => {
+    void reload()
+  }, [reload, depsKey])
 
   useEffect(() => {
-    reload()
+    const onVisible = () => document.visibilityState === 'visible' && void reload()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
   }, [reload])
 
   return { data, loading, reload }

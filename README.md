@@ -3,7 +3,18 @@
 Digitale Kaffeekasse der Abteilung – React + TypeScript + Vite, Tailwind, Supabase, PWA.
 Die vollständige Spezifikation steht in `CLAUDE.md`.
 
-## Stand: Phase 1 (Grundgerüst)
+## Stand: Phase 2 (Strichliste & Geld)
+
+### Phase 2
+- Strichliste mit Zählstrich-SVG (5er-Bündel), Zahl klein daneben, Gratis-Striche gold
+- Schnellbuchung +☕ / +🍵 mit „Rückgängig“ (5 s), Preis kommt aus der Datenbank
+- Detailseite je Person: Einzahlung (5/10/20 €/frei), Spende mit Anlass, Korrektur, Übertrag Papierliste, Storno, Name ändern, deaktivieren
+- „Kaffee ausgeben“ (10-€-Runde, bar oder vom Guthaben) mit Banner für alle; an dem Tag ist alles gratis – auch schon gebuchte Getränke werden umgebucht
+- Verlauf: alle Buchungen mit Filter, „Spenden & Runden“, Runden-Übersicht mit Kaffee/Tee-Zahl und Storno
+- Einstellungen: Preise (mit Historie), Betrag „Kaffee ausgeben“, Mitarbeiter aktivieren/deaktivieren, CSV-Import der Namensliste mit altem Stand
+- Liste aktualisiert sich, wenn man die App wieder öffnet
+
+### Phase 1
 
 - Vite + React + TS + Tailwind (shadcn/ui-Komponenten), PWA (installierbar, `noindex`)
 - Supabase-Schema mit allen Tabellen, Views (`employee_balances`, `cash_balance`, `current_prices`), Startpreisen
@@ -30,6 +41,10 @@ cp .env.example .env.local   # URL + anon key aus Project Settings → API eintr
 npm run dev                  # http://localhost:5173
 ```
 
+### Migrationen
+Alle Dateien in `supabase/migrations/` **der Reihe nach** im SQL-Editor ausführen.
+Wer Phase 1 schon eingespielt hat, führt nur `20261220010000_phase2.sql` zusätzlich aus.
+
 ### 3. Testen (Phase 1)
 1. Mit dem **Admin-Konto** anmelden → Badge „Admin“, Tab „Einstellungen“ sichtbar.
 2. Zwei Mitarbeiter anlegen (Vorname + Nachname, Plus-Button) → erscheinen alphabetisch nach Vorname.
@@ -45,13 +60,33 @@ npm run dev                  # http://localhost:5173
 6. Handy im selben WLAN: `npm run dev -- --host` und die angezeigte Network-Adresse öffnen.
    (Kamera/Scanner geht später nur über HTTPS – also nach dem Deployment.)
 
+### Testen (Phase 2)
+1. Einstellungen → **Namensliste importieren**: z. B.
+   ```
+   Marcel;Aigner;-3,50
+   Stefan;Bauer;2,00
+   Anna Zeller
+   ```
+   → Vorschau prüfen → importieren. Marcel steht mit −3,50 € rot in der Liste, Stefan mit +2,00 €.
+2. Bei Anna 3× **+☕** und 1× **+🍵** → Guthaben −1,80 €, Zeile rot, Striche ||| und |.
+3. Im Toast **Rückgängig** tippen → Strich und Betrag verschwinden wieder.
+4. Auf „Anna Zeller“ tippen → **Einzahlung 5 €** → +3,20 €, Zeile nicht mehr rot.
+5. **Kaffee ausgeben** → Marcel, 🎂 Geburtstag, bar → Banner oben, Kassenstand +10 €.
+   Annas Kaffees von heute sind jetzt gratis (gold), ihr Guthaben steigt entsprechend.
+   Weitere Kaffees heute kosten 0 €. Der Button „Kaffee ausgeben“ ist für heute weg.
+6. Verlauf → Runden → Runde stornieren → Banner weg, Kaffee kostet wieder.
+7. Einstellungen → Kaffeepreis 0,60 € → alte Buchungen bleiben bei 0,50 €.
+8. Mit dem Team-Konto: gleiche Liste, Banner sichtbar, aber keine Buttons.
+
 ### Datenbank-Tests ohne Supabase
 Die Migration und alle Rechte-Regeln lassen sich gegen ein lokales Postgres 15+ prüfen:
 ```bash
 PGHOST=localhost PGUSER=postgres ./supabase/tests/run.sh
 ```
-Prüft u. a.: Viewer kann nicht buchen, 3 Kaffee + 1 Tee = −1,80 €, Einzahlung 5 € = +3,20 €,
-Storno, Spende ≠ Guthaben, Runde bar = Kasse +10 €, zweite Runde am Tag abgelehnt, Preisänderung, Vorrat.
+46 Prüfungen, u. a.: Viewer kann nicht buchen (auch nicht per RPC), 3 Kaffee + 1 Tee = −1,80 €, Einzahlung 5 € = +3,20 €,
+Storno, Spende ≠ Guthaben, Runde bar/vom Guthaben, Gratis-Getränke während der Runde, zweite Runde am Tag abgelehnt, Preisänderung, Vorrat.
+
+Ein Browser-Test der ganzen App ohne Supabase steht in `e2e/README.md`.
 
 ## Getroffene Entscheidungen
 - Anzeige „Vorname Nachname“, Sortierung nach Vorname (umschaltbar)
