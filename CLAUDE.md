@@ -342,12 +342,12 @@ Alle drei Wege sind **inoffiziell** und können sich jederzeit ändern. Deshalb 
 **Migrationen** (in Supabase im SQL-Editor, der Reihe nach, jede nur einmal):
 1. `20261220000000_init.sql` – eingespielt
 2. `20261220010000_phase2.sql` – eingespielt
-3. `20261220020000_grants.sql` – **muss noch eingespielt werden** (behebt „permission denied for table bookings“: neue Supabase-Projekte vergeben Tabellenrechte nicht mehr automatisch)
+3. `20261220020000_grants.sql` – eingespielt (behebt „permission denied for table bookings“: neue Supabase-Projekte vergeben Tabellenrechte nicht mehr automatisch)
 
 Neue Migrationen immer als neue Datei mit späterem Zeitstempel anlegen, nie alte ändern. Tabellenrechte (`grant …`) immer ausdrücklich mitschreiben. Tests: `supabase/tests/run.sh` (Stub ist so streng wie Supabase), Browser-Test: `e2e/README.md`.
 
 **Nächste Schritte:**
-1. Grants-Migration einspielen, dann App testen (Anfangsbestand, Namensliste importieren, Striche, Einzahlung, Runde) – siehe `EINRICHTUNG-HANDY.md`, Teil C.
+1. App testen (Anfangsbestand, Namensliste importieren, Striche, Einzahlung, Runde) – siehe `EINRICHTUNG-HANDY.md`, Teil C.
 2. Phase 3: Vorrat & Barcode-Scanner.
 
 **Arbeitsweise:** Gearbeitet wird **nur mit Handy und Tablet** (kein PC). Anleitungen deshalb kurz, Schritt für Schritt, in kleinen Etappen, mit genauen Menünamen und Hinweis, dass Knöpfe leicht anders heißen können. Eingaben kommen per Spracheingabe – Tippfehler/Verhörer wohlwollend deuten. Keine E-Mail-Adressen oder Schlüssel ins Repo schreiben.
