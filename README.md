@@ -24,6 +24,8 @@ Die vollständige Spezifikation steht in `CLAUDE.md`.
 
 ## Einrichtung
 
+**Nur Handy/Tablet?** → Schritt-für-Schritt in [`EINRICHTUNG-HANDY.md`](EINRICHTUNG-HANDY.md) (Supabase + Vercel, ganz ohne PC).
+
 ### 1. Supabase-Projekt
 1. Auf <https://supabase.com> ein kostenloses Projekt anlegen (Region Frankfurt).
 2. **SQL Editor** → Inhalt von `supabase/migrations/20261220000000_init.sql` einfügen → *Run*.
