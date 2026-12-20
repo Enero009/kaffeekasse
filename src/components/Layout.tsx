@@ -1,0 +1,66 @@
+import { NavLink, Outlet } from 'react-router-dom'
+import { Coffee, History, List, LogOut, Moon, Package, Settings, Sun, Tag } from 'lucide-react'
+import { useAuth } from '@/auth/AuthProvider'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { useTheme } from '@/lib/useTheme'
+import { cn } from '@/lib/utils'
+
+const tabs = [
+  { to: '/', label: 'Liste', icon: List, admin: false },
+  { to: '/vorrat', label: 'Vorrat', icon: Package, admin: false },
+  { to: '/angebote', label: 'Angebote', icon: Tag, admin: false },
+  { to: '/verlauf', label: 'Verlauf', icon: History, admin: false },
+  { to: '/einstellungen', label: 'Einstellungen', icon: Settings, admin: true },
+]
+
+export function Layout() {
+  const { isAdmin, signOut, profile } = useAuth()
+  const { dark, toggle } = useTheme()
+  const visible = tabs.filter((t) => !t.admin || isAdmin)
+
+  return (
+    <div className="min-h-dvh pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
+      <header className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-3xl items-center gap-2 px-4">
+          <Coffee className="size-5 text-primary" />
+          <span className="font-semibold">Kaffeekasse</span>
+          <Badge className="ml-1" title={profile?.email ?? undefined}>{isAdmin ? 'Admin' : 'Nur ansehen'}</Badge>
+          <div className="ml-auto flex items-center">
+            <Button variant="ghost" size="icon" onClick={toggle} aria-label="Hell/Dunkel umschalten">
+              {dark ? <Sun /> : <Moon />}
+            </Button>
+            <Button variant="ghost" size="icon" onClick={signOut} aria-label="Abmelden">
+              <LogOut />
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-3xl p-4">
+        <Outlet />
+      </main>
+
+      <nav className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+        <div className="mx-auto flex max-w-3xl">
+          {visible.map(({ to, label, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={to === '/'}
+              className={({ isActive }) =>
+                cn(
+                  'flex h-16 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground',
+                  isActive && 'text-primary',
+                )
+              }
+            >
+              <Icon className="size-5" />
+              {label}
+            </NavLink>
+          ))}
+        </div>
+      </nav>
+    </div>
+  )
+}

@@ -1,0 +1,329 @@
+# Projekt: Digitale Kaffeekasse
+
+> **So benutzt du die Datei:** Lege sie in einen leeren Projektordner (gerne umbenannt in `CLAUDE.md`, dann liest Claude Code sie automatisch). Starte Claude Code dort und schreib:
+>
+> *„Lies KAFFEEKASSE.md komplett. Stell mir zuerst die offenen Fragen aus Abschnitt 12, dann setz Phase 1 um. Arbeite Phase für Phase und zeig mir nach jeder Phase, wie ich es lokal teste."*
+
+---
+
+## 1. Ziel
+
+Eine moderne **Webseite** für die Kaffeekasse unserer Abteilung: Jeder Kollege kann sie **selbst auf seinem Handy** öffnen und den aktuellen Stand sehen (läuft im Handy-Browser und am PC, auch als App-Symbol auf dem Homescreen speicherbar). Sie ersetzt die Papier-Strichliste:
+
+- Strichliste für **Kaffee (0,50 €)** und **Tee (0,30 €)** pro Mitarbeiter
+- **Guthaben** pro Person (Plus/Minus), Minus rot markiert
+- **Einzahlungen** und **Spenden**
+- **„Kaffee ausgeben“**: jemand zahlt pauschal **10 €** (z. B. Geburtstag), dann ist Kaffee/Tee an dem Tag für alle gratis
+- **Vorrat**: Kaffeebohnen, Milch, Zucker (und Tee) – per **Barcode-Scan** mit dem Handy
+- **Angebote**: welche Kaffeebohnen/Milch/Zucker diese Woche bei Edeka, Rewe, Lidl, Kaufland usw. im Angebot sind
+- **Rollen**: Admins dürfen bearbeiten, alle anderen nur ansehen
+
+Sprache der Oberfläche: **Deutsch**. Währung: Euro, intern immer in **Cent als Integer** rechnen (keine Fließkommazahlen für Geld).
+
+---
+
+## 2. Technik-Stack (Entscheidung)
+
+| Baustein | Wahl | Warum |
+|---|---|---|
+| Frontend | **React + TypeScript + Vite**, **Tailwind CSS**, **shadcn/ui** (Komponenten), **lucide-react** (Icons) | modern, schnell, gut mit Claude Code |
+| App-Form | **PWA** (vite-plugin-pwa) | auf dem Handy-Homescreen installierbar, kein App Store |
+| Backend/DB | **Supabase** (Postgres, Auth, Row Level Security, Edge Functions, pg_cron) | Login + Datenbank + Rechte in einem, Free-Tier reicht |
+| Barcode | **`barcode-detector`** (npm, Polyfill auf ZXing-WASM-Basis) | nutzt die native Browser-API, wo vorhanden, sonst WASM – funktioniert auch auf iPhone/Safari |
+| Produktdaten | **Open Food Facts API** (kostenlos, kein Key) | EAN → Name, Marke, Menge, Bild |
+| Angebote | Austauschbarer `OfferProvider` (siehe Abschnitt 8) | es gibt keine offizielle Angebots-API |
+| Hosting | **Vercel** oder **Netlify** (Free) | HTTPS automatisch – **Kamera geht im Browser nur über HTTPS** |
+
+Wichtige Fakten zu den Bausteinen:
+- Safari auf iPhone unterstützt die native `BarcodeDetector`-API nicht (nur hinter einem Entwickler-Flag). Deshalb zwingend das Polyfill-Paket `barcode-detector` verwenden; es patcht nur, wenn die native API fehlt.
+- Supabase Free: 500 MB Datenbank, 50.000 aktive Nutzer/Monat, 2 Projekte. **Free-Projekte werden nach 7 Tagen ohne Aktivität pausiert** → in Werksferien/Weihnachten relevant. Lösung: täglicher Keep-alive (GitHub Action oder Vercel Cron, die eine kleine Abfrage macht).
+- Open Food Facts: Endpoint `GET https://world.openfoodfacts.org/api/v2/product/{ean}?fields=product_name,brands,quantity,image_front_small_url,categories_tags`. Einen eigenen `User-Agent` setzen (z. B. `Kaffeekasse/1.0 (kontakt@…)`). `world.openfoodfacts.net` ist die Testumgebung, für echten Betrieb `.org` nehmen.
+
+---
+
+## 3. Rollen & Rechte
+
+| Rolle | Darf |
+|---|---|
+| **admin** (Vorarbeiter + Ersteller) | alles: Striche buchen, Einzahlungen, Spenden, Mitarbeiter anlegen, Vorrat, Preise, Angebote, Storno |
+| **viewer** (alle Mitarbeiter) | nur ansehen: Liste, Guthaben, Vorrat, Angebote |
+
+Umsetzung:
+- Tabelle `profiles (user_id, role)` mit `role in ('admin','viewer')`.
+- **Rechte über Row Level Security in Postgres** erzwingen, nicht nur im Frontend: `select` für eingeloggte Nutzer, `insert/update/delete` nur, wenn `role = 'admin'`.
+- **Lesezugang:** Ein gemeinsames Team-Konto (`viewer`) für alle Kollegen, einmal im Handy-Browser einloggen, Sitzung bleibt bestehen. So sind Namen und Guthaben **nicht öffentlich im Internet** sichtbar.
+- Admins: eigene Konten (E-Mail + Passwort oder Magic Link). Erster Admin wird manuell im Supabase-Dashboard gesetzt; danach kann ein Admin weitere Admins ernennen.
+- Seite mit `noindex` ausliefern (keine Suchmaschinen).
+
+---
+
+## 4. Datenmodell (Postgres)
+
+```sql
+-- Mitarbeiter
+create table employees (
+  id uuid primary key default gen_random_uuid(),
+  first_name text not null,
+  last_name text not null,
+  active boolean not null default true,      -- ausgeschiedene ausblenden statt löschen
+  created_at timestamptz not null default now()
+);
+
+-- Preise mit Historie (Preisänderung verändert alte Buchungen nicht)
+create table prices (
+  id uuid primary key default gen_random_uuid(),
+  item text not null check (item in ('kaffee','tee')),
+  price_cents int not null,
+  valid_from timestamptz not null default now()
+);
+-- Startwerte: kaffee 50, tee 30
+
+-- Alle Geldbewegungen pro Person
+create table bookings (
+  id uuid primary key default gen_random_uuid(),
+  employee_id uuid references employees(id),
+  type text not null check (type in ('kaffee','tee','einzahlung','spende','korrektur')),
+  quantity int not null default 1,
+  amount_cents int not null,          -- Vorzeichen: Verbrauch negativ, Einzahlung positiv
+  note text,                          -- z. B. "Geburtstag 🎂"
+  created_by uuid references auth.users(id),
+  created_at timestamptz not null default now(),
+  reversed_at timestamptz,            -- Storno statt Löschen
+  reversed_by uuid references auth.users(id)
+);
+
+-- Produkte im Vorrat
+create table products (
+  id uuid primary key default gen_random_uuid(),
+  barcode text unique,                -- EAN, optional
+  name text not null,
+  brand text,
+  category text not null check (category in ('bohnen','milch','zucker','tee','sonstiges')),
+  package_size text,                  -- z. B. "1 kg", "1 l"
+  image_url text,
+  stock int not null default 0,       -- Anzahl Packungen
+  min_stock int not null default 1,   -- Warnschwelle
+  active boolean not null default true
+);
+
+-- Lagerbewegungen (Einkauf, Verbrauch, Korrektur)
+create table stock_movements (
+  id uuid primary key default gen_random_uuid(),
+  product_id uuid not null references products(id),
+  delta int not null,                 -- +3 Einkauf, -1 aufgebraucht
+  reason text not null check (reason in ('einkauf','verbrauch','korrektur')),
+  price_cents int,                    -- bei Einkauf: bezahlter Betrag aus der Kasse
+  created_by uuid references auth.users(id),
+  created_at timestamptz not null default now()
+);
+```
+
+Views/Berechnungen:
+- `employee_balances`: Guthaben = Summe `amount_cents` aller nicht stornierten Buchungen ohne Typ `spende`.
+- **Kassenstand** = Anfangsbestand + Einzahlungen + Spenden − Einkäufe (`stock_movements.price_cents`).
+- `products.stock` per Trigger aus `stock_movements` aktuell halten.
+- **Audit:** Nichts hart löschen, Geld-Buchungen nur stornieren. Jede Buchung speichert, welcher Admin sie gemacht hat.
+
+---
+
+## 5. Hauptansicht: Strichliste
+
+Layout pro Zeile (Handy zuerst, auch am PC gut lesbar):
+
+```
+| Guthaben | Name              | Kaffee ☕                  | Tee 🍵        |
+|  +2,50 € | Aigner, Marcel    | 𝍸𝍸 ||  (12)               | | (1)        |
+|  −1,80 € | Bauer, Stefan     | 𝍸 |||  (8)                 | — (0)        |   ← rötlich
+```
+
+- **Alphabetisch** sortiert (Standard: Nachname, umschaltbar auf Vorname).
+- **Guthaben ganz links**, vor dem Namen. Minus → roter Hintergrund/Text; Plus und 0 → neutral/weiß.
+- **Striche** als echte Zählstriche in 5er-Bündeln (4 senkrecht + 1 quer), als SVG gezeichnet. Daneben **klein und blass die Zahl** in Klammern.
+- **Welche Striche werden gezeigt?** Die Striche zeigen den **aktuellen Zeitraum** (Standard: laufender Monat, in den Einstellungen änderbar), damit die Liste nicht endlos wächst. Das Guthaben läuft durchgehend weiter.
+- Suchfeld oben + Filter „nur Minus“.
+- Kopfzeile: Kassenstand, Anzahl Kaffees diesen Monat, Warnung falls Vorrat niedrig.
+
+**Admin-Schnellbuchung** (das Wichtigste für den Alltag):
+- In jeder Zeile Buttons **+☕** und **+🍵** (groß genug für Daumen/Arbeitshandschuhe).
+- Nach jeder Buchung kurzer Toast „Kaffee für Marcel gebucht – **Rückgängig**“ (5 Sekunden).
+- Tippen auf den Namen öffnet die Detailansicht: Verlauf, Einzahlung buchen, Korrektur, Storno.
+
+Viewer sehen dieselbe Liste ohne Buttons.
+
+---
+
+## 6. Einzahlungen & Spenden
+
+- **Einzahlung:** Admin wählt Person, Betrag (Schnellwahl 5 € / 10 € / 20 € / frei) → Guthaben steigt.
+- **Spende** (Kategorie z. B. „Geburtstag“, „Einstand“, „Abschied“, „Sonstiges“ + Notiz): Geld kommt in die Kasse, zählt **nicht** zum persönlichen Guthaben. Wird in einer eigenen Liste „Spenden & Runden“ mit Emoji angezeigt, z. B. „🎂 Marcel hat 20 € zum Geburtstag gespendet“.
+### „Kaffee ausgeben“ (Tagesrunde) – Pflichtfunktion
+Wer Kaffee ausgibt (Geburtstag, Einstand usw.), zahlt **pauschal 10,00 €** und alle trinken an diesem Tag gratis.
+
+- Admin tippt auf **„Kaffee ausgeben“** → wählt Person, Anlass (🎂 Geburtstag, 🎉 Einstand, 👋 Abschied, ☕ Sonstiges + Notiz) und Datum (Standard: heute).
+- Der Betrag ist **fest 10,00 €**. Er steht in den Einstellungen und kann dort geändert werden, wird aber bei jeder Runde mitgespeichert, damit alte Runden gleich bleiben.
+- Zahlungsart wählen:
+  - **bar bezahlt** → Kassenstand +10 €, Guthaben der Person bleibt gleich
+  - **vom Guthaben** → Guthaben der Person −10 €
+- Solange die Runde läuft (bis Tagesende), werden **alle Kaffee- und Tee-Buchungen kostenlos** (0 €) gebucht und mit der Runde verknüpft. In der Strichliste erscheinen diese Striche in einer anderen Farbe (z. B. gold), damit man sie erkennt.
+- Oben auf der Startseite erscheint für alle ein Banner: **„☕ Heute gibt Marcel Kaffee aus – 🎂 Geburtstag“**.
+- Pro Tag maximal eine Runde (zweiten Versuch mit Hinweis abfangen).
+- Eigene Übersicht „Runden“: wer wann ausgegeben hat und wie viele Kaffees/Tees an dem Tag getrunken wurden.
+
+Datenmodell-Ergänzung:
+
+```sql
+create table rounds (
+  id uuid primary key default gen_random_uuid(),
+  sponsor_id uuid not null references employees(id),
+  day date not null unique,                 -- eine Runde pro Tag
+  occasion text not null,                   -- geburtstag | einstand | abschied | sonstiges
+  note text,
+  amount_cents int not null default 1000,   -- 10,00 €
+  paid_cash boolean not null,               -- true = bar, false = vom Guthaben
+  created_by uuid references auth.users(id),
+  created_at timestamptz not null default now(),
+  reversed_at timestamptz
+);
+alter table bookings add column round_id uuid references rounds(id);
+-- bookings.type um 'runde' erweitern (Abbuchung beim Sponsor, falls paid_cash = false)
+```
+
+---
+
+## 7. Vorrat & Barcode-Scanner
+
+Unten auf der Startseite (und als eigener Tab): Karten für **Kaffeebohnen, Milch, Zucker, Tee** mit Füllstandsbalken (Bestand vs. Mindestbestand). Unter Mindestbestand → orange/rot + Hinweis „Nachkaufen“.
+
+**Scan-Ablauf (nur Admin):**
+1. Button **„Scannen“** → Kamera öffnet sich (Rückkamera, `facingMode: environment`).
+2. EAN erkannt (kurzes Vibrieren via `navigator.vibrate`).
+3. **Produkt bekannt?** → Dialog mit zwei großen Buttons:
+   - **„Eingekauft“** → Anzahl (Stepper, Standard 1) + optional bezahlter Preis (wird vom Kassenstand abgezogen)
+   - **„Aufgebraucht“** → −1
+4. **Produkt unbekannt?** → Open-Food-Facts-Abfrage, Name/Marke/Menge/Bild vorausgefüllt, Admin wählt Kategorie, speichern, dann wie Schritt 3.
+5. Nicht gefunden / kein Barcode → manuelle Eingabe.
+
+Zusätzlich auf jeder Produktkarte **−1 / +1 Buttons**, damit man nicht immer scannen muss. (Scannen ist am schnellsten fürs Einräumen nach dem Einkauf, die Buttons fürs „Packung leer“.)
+
+---
+
+## 8. Angebote der Woche
+
+Ziel: Anzeigen, welche Kaffeebohnen, Milch, Zucker aktuell bei Edeka, Rewe, Lidl, Kaufland, Aldi, Netto, Penny usw. im Angebot sind. Standort-PLZ in den Einstellungen (Standard: **84130 Dingolfing**).
+
+### Ausgangslage
+Kein Supermarkt und kein Prospekt-Portal (kaufDA, MeinProspekt, Marktguru) bietet eine **offizielle öffentliche API**. Die Daten gibt es aber auf drei Wegen:
+
+1. **Direkt von den Angebotsseiten der Märkte.** Einige laden ihre Wochenangebote als JSON, das jeder Browser beim Öffnen der Seite auch abruft. Bekannte Quellen (Stand Ende 2026, vor dem Bau prüfen):
+   - **EDEKA:** `edeka.de/eh/service/eh/offers?limit=…&marketId=…` (JSON, Markt-ID des Edeka in der Nähe; `marketId=1` = bundesweit)
+   - **PENNY:** `penny.de/.rest/offers/by-category/{woche}/{kategorie}` + Marktsuche über `/.rest/market`
+   - **ALDI SÜD:** `api.aldi-sued.de/v3/product-search` (Kategorie Wochenangebote)
+   - **REWE:** bundesweite Angebote als HTML unter `rewe.de/angebote/…`; die App-Schnittstelle braucht inzwischen ein App-Zertifikat → **nicht** nutzen
+   - **Lidl, Kaufland, Netto:** keine einfache JSON-Quelle bekannt → über Weg 2
+2. **Prospekt-Portal kaufDA über einen fertigen Scraper-Dienst** (z. B. Apify-Actor „kaufDA Scraper“): liefert alle Angebote aus den Prospekten **nach Stadt, Händler und Suchwort**, also z. B. Stadt „Dingolfing“, Händler „Lidl, Kaufland, Netto, EDEKA, REWE“, Suchwort „Kaffee“. Deckt **alle** Märkte ab, kostet aber ein paar Cent pro Abruf und braucht einen Apify-Token.
+3. **Marktguru** über inoffizielle npm-Pakete (`@udondan/marktguru`, `sydev/marktguru`).
+
+Alle drei Wege sind **inoffiziell** und können sich jederzeit ändern. Deshalb gilt: Abruf nur **serverseitig**, nur **einmal täglich**, nur wenige Suchbegriffe, Ergebnisse cachen, und wenn eine Quelle ausfällt, läuft die App normal weiter.
+
+### Umsetzung
+- Interface `OfferProvider { id; search(terms: string[], location): Promise<Offer[]> }` mit
+  `Offer = { source, retailer, title, brand?, price_cents, old_price_cents?, unit_price?, valid_from, valid_to, image_url?, url? }`.
+- **Ein Adapter pro Quelle**, einzeln in den Einstellungen an-/abschaltbar:
+  - `EdekaProvider`, `PennyProvider`, `AldiSuedProvider`, `ReweProvider` (direkt, kostenlos)
+  - `KaufdaApifyProvider` (für Lidl, Kaufland, Netto und alle anderen; Token als Secret)
+  - `MarktguruProvider` (optional)
+  - `ManualProvider`: Admin trägt ein Angebot selbst ein (Händler, Produkt, Preis, gültig bis), z. B. nach einem Blick in den Prospekt
+- Alle Adapter laufen in einer **Supabase Edge Function**, die **pg_cron täglich um ca. 6 Uhr** startet. Ergebnisse kommen in die Tabelle `offers_cache`. Doppelte Angebote (gleicher Händler + Titel + Preis) werden zusammengefasst. Die App liest nur den Cache.
+- **Suchbegriffe** in den Einstellungen pflegbar, Standard: „Kaffeebohnen“, „Kaffee ganze Bohne“, „Espresso Bohnen“, „Milch“, „H-Milch“, „Zucker“, „Tee“. Danach filtern, damit z. B. „Milchschokolade“ nicht als Milch erscheint (Ausschlussliste).
+- **Händler-Filter**: Standard EDEKA, Netto, Kaufland, REWE, Lidl, Aldi Süd, Penny, Norma. Standort: Dingolfing / 84130.
+- **Anzeige:** Tab „Angebote“, gruppiert nach Kategorie (Bohnen · Milch · Zucker · Tee), sortiert nach Preis bzw. Preis pro kg/l. Je Karte: Händler-Name als farbiges Text-Badge (keine Logos), Produkt, Preis, durchgestrichener alter Preis, „gültig bis Sa.“, Link zum Angebot. Oben „Zuletzt aktualisiert: heute 06:02“.
+- **Fallback:** Liefert keine Quelle etwas, zeigt der Tab Links zu den Angebotsseiten der Märkte und zu kaufDA für Dingolfing.
+- **Merkliste:** Produkte aus dem Vorrat können „beobachtet“ werden; Treffer mit gleichem Namen/Marke werden hervorgehoben („Eure Sorte ist bei Kaufland im Angebot: 9,99 € statt 14,99 €“).
+
+---
+
+## 9. Design
+
+- Modern, ruhig, kaffeebraune Akzentfarbe (z. B. Espresso-Braun + Crema-Beige), Dark Mode.
+- Mobile-first, große Touch-Flächen, Tabellenzeilen auf dem Handy als kompakte Karten.
+- Tabs unten (Handy): **Liste · Vorrat · Angebote · Verlauf · Einstellungen** (Einstellungen nur für Admins).
+- Zahlen tabellarisch (`font-variant-numeric: tabular-nums`), Beträge immer als `+2,50 €` / `−1,80 €`.
+- Ladezustände (Skeletons), leere Zustände mit kurzem Hinweistext, Fehler als Toast.
+- PWA-Icon: Kaffeetasse.
+
+---
+
+## 10. Umsetzung in Phasen
+
+**Phase 1 – Grundgerüst**
+- Vite + React + TS + Tailwind + shadcn/ui einrichten, PWA-Plugin
+- Supabase-Projekt anbinden (`.env.local` mit `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` – **nie committen**)
+- SQL-Migrationen für Tabellen, Views, RLS-Policies, Startpreise
+- Login, Rollen, geschützte Admin-Aktionen
+
+**Phase 2 – Strichliste & Geld**
+- Mitarbeiterverwaltung (anlegen, deaktivieren, CSV-Import der Namensliste)
+- Strichliste mit Zählstrich-SVG, Guthaben links, rote Markierung
+- Schnellbuchung + Rückgängig, Einzahlung, Spende, Storno, Verlauf
+- **„Kaffee ausgeben“ (10-€-Tagesrunde)** mit Banner und Gratis-Buchungen
+- Kassenstand
+
+**Phase 3 – Vorrat & Scanner**
+- Produktkarten mit Füllstand, ±1-Buttons
+- Barcode-Scanner (`barcode-detector`), Open-Food-Facts-Lookup, Einkauf mit Preis
+
+**Phase 4 – Angebote & Extras**
+- Angebote: erst `ManualProvider` + Fallback-Links, dann die Direkt-Adapter (EDEKA, Penny, Aldi Süd, REWE), dann optional kaufDA/Apify für Lidl, Kaufland, Netto; alles mit täglichem Cache + Merkliste
+- CSV-Export (Buchungen, Guthaben) für den Monatsabschluss
+- Keep-alive-Job gegen Supabase-Pausierung
+
+**Phase 5 – Deployment**
+- Vercel/Netlify, Umgebungsvariablen dort setzen
+- Kurze Anleitung `ANLEITUNG.md` für Kollegen: Link öffnen → Team-Login → „Zum Home-Bildschirm hinzufügen“
+
+---
+
+## 11. Akzeptanzkriterien (zum Testen)
+
+- Ein Viewer kann **keine** Buchung anlegen – auch nicht per direktem API-Aufruf (RLS-Test).
+- 3× Kaffee + 1× Tee bei 0 € Guthaben → Guthaben **−1,80 €**, Zeile rot.
+- Einzahlung 5 € → **+3,20 €**, Zeile nicht mehr rot.
+- Preisänderung Kaffee auf 0,60 € ändert alte Buchungen **nicht**.
+- Storno einer Buchung stellt das Guthaben wieder her, Buchung bleibt im Verlauf sichtbar (durchgestrichen).
+- Spende erhöht den Kassenstand, aber nicht das Guthaben der Person.
+- Marcel gibt heute Kaffee aus (bar) → Kassenstand +10 €, sein Guthaben unverändert; 3 Kaffees von anderen an dem Tag kosten 0 €, Striche erscheinen gold, Banner ist für alle sichtbar.
+- Dasselbe „vom Guthaben“ → Marcels Guthaben −10 €.
+- Eine zweite Runde am selben Tag wird abgelehnt.
+- Scan einer bekannten EAN → Einkauf +2 → Bestand steigt um 2.
+- Scan auf iPhone (Safari) **und** Android (Chrome) funktioniert.
+- Liste ist alphabetisch, 5 Striche werden als Bündel gezeichnet, Zahl daneben klein und blass.
+
+---
+
+## 12. Offene Fragen (vor dem Start klären)
+
+1. Sortierung nach **Nachname oder Vorname**? Namensformat in der Liste (z. B. „Aigner, Marcel“ oder „Marcel A.“)?
+2. Zeitraum der Striche: **pro Monat** oder seit der letzten Einzahlung der Person?
+3. Gibt es einen **Anfangsbestand** in der Kasse und alte Guthaben/Schulden von der Papierliste, die übernommen werden müssen?
+4. Wer sind die ersten Admins (E-Mail-Adressen)?
+5. Wird Tee aus Beuteln vom Vorrat abgezogen (eigene Kategorie) oder nur gezählt?
+6. Angebote: Welche Märkte gibt es konkret in der Nähe (z. B. welcher EDEKA/Netto/Kaufland in Dingolfing)? Soll der kostenpflichtige kaufDA-Abruf über Apify dazu (ein paar Cent pro Tag), damit auch Lidl, Kaufland und Netto automatisch drin sind?
+
+---
+
+## 13. Hinweise
+
+- **Datenschutz:** Es werden Namen und Geldbeträge von Kollegen gespeichert. So wenig Daten wie nötig (Name reicht, keine Personalnummern). Vor dem Einsatz kurz mit dem Vorarbeiter abklären, ob das so passt – in großen Firmen gibt es dafür manchmal interne Regeln.
+- Keine Firmen-Logos oder Firmen-Systeme verwenden; das ist ein privates Team-Tool.
+- Secrets (Supabase Service-Role-Key) nur in Edge Functions / Server-Umgebung, **nie** im Frontend.
+
+---
+
+## 14. Geklärte Entscheidungen (20.12.2026)
+
+1. Namensformat **„Vorname Nachname“**, Sortierung nach **Vorname** (umschaltbar).
+2. Striche zeigen die **aktuelle Woche** (Mo–So, umschaltbar auf Monat). Die Papierliste läuft parallel, ein Admin hält die App aktuell.
+3. Es gibt Bargeld → **Anfangsbestand** in den Einstellungen. Alte Stände der Papierliste als Buchung `uebertrag` je Person (Schulden negativ, Rest positiv).
+4. Erster Admin: der Ersteller (per `supabase/bootstrap_admin.sql` setzen).
+5. **Tee wird nicht im Vorrat geführt**, nur gezählt. Vorratskategorien: bohnen, milch, zucker, sonstiges.
+6. Märkte in Dingolfing: **REWE, EDEKA, Kaufland, Lidl, Netto**. Apify/kaufDA noch offen (in Phase 4 klären).
