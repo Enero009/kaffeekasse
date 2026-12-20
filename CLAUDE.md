@@ -344,7 +344,7 @@ Alle drei Wege sind **inoffiziell** und können sich jederzeit ändern. Deshalb 
 1. `20261220000000_init.sql` – eingespielt
 2. `20261220010000_phase2.sql` – eingespielt
 3. `20261220020000_grants.sql` – eingespielt (behebt „permission denied for table bookings“: neue Supabase-Projekte vergeben Tabellenrechte nicht mehr automatisch)
-4. `20261220030000_round_no_tally.sql` – **muss noch eingespielt werden** (neue Runden-Regel, siehe 14.7)
+4. `20261220030000_round_no_tally.sql` – eingespielt (neue Runden-Regel, siehe 14.7)
 
 Neue Migrationen immer als neue Datei mit späterem Zeitstempel anlegen, nie alte ändern. Tabellenrechte (`grant …`) immer ausdrücklich mitschreiben. Tests: `supabase/tests/run.sh` (Stub ist so streng wie Supabase), Browser-Test: `e2e/README.md`.
 
