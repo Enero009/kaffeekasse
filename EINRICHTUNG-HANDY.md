@@ -17,13 +17,14 @@ Dauer: etwa 20–30 Minuten. Die Bezeichnungen der Knöpfe können sich bei Supa
    - Region: **Central EU (Frankfurt)**
 3. **Create new project** → 1–2 Minuten warten.
 
-**A2. Datenbank-Tabellen anlegen** (zweimal dasselbe, für beide Dateien)
+**A2. Datenbank-Tabellen anlegen** (dreimal dasselbe, für alle Dateien im Ordner – der Reihe nach)
 1. In einem zweiten Tab das Repo öffnen:
    `github.com/Enero009/kaffeekasse` → Ordner `supabase` → `migrations` → **erste Datei** `20261220000000_init.sql`.
 2. Oben rechts beim Dateiinhalt auf das **Kopieren-Symbol** (zwei Rechtecke, „Copy raw file“) tippen.
 3. Zurück zu Supabase → links **SQL Editor** → **New query** → ins Textfeld tippen → **Einfügen** → **Run**.
    Erwartet: „Success. No rows returned“.
-4. Dasselbe mit der **zweiten Datei** `20261220010000_phase2.sql`.
+4. Dasselbe mit der **zweiten Datei** `20261220010000_phase2.sql`
+   und der **dritten Datei** `20261220020000_grants.sql`.
 
 **A3. Fremde Anmeldungen sperren** (wichtig!)
 Links **Authentication** → **Sign In / Providers** → **Allow new users to sign up** ausschalten → **Save**.

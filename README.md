@@ -45,7 +45,9 @@ npm run dev                  # http://localhost:5173
 
 ### Migrationen
 Alle Dateien in `supabase/migrations/` **der Reihe nach** im SQL-Editor ausführen.
-Wer Phase 1 schon eingespielt hat, führt nur `20261220010000_phase2.sql` zusätzlich aus.
+Bereits eingespielte Dateien nicht noch einmal ausführen – nur die neuen.
+`20261220020000_grants.sql` vergibt die Tabellenrechte, die neue Supabase-Projekte nicht mehr automatisch setzen
+(ohne sie: „permission denied for table …“).
 
 ### 3. Testen (Phase 1)
 1. Mit dem **Admin-Konto** anmelden → Badge „Admin“, Tab „Einstellungen“ sichtbar.
