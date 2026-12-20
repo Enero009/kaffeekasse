@@ -350,4 +350,4 @@ Neue Migrationen immer als neue Datei mit späterem Zeitstempel anlegen, nie alt
 1. Grants-Migration einspielen, dann App testen (Anfangsbestand, Namensliste importieren, Striche, Einzahlung, Runde) – siehe `EINRICHTUNG-HANDY.md`, Teil C.
 2. Phase 3: Vorrat & Barcode-Scanner.
 
-**Arbeitsweise mit dem Nutzer:** Er arbeitet **nur mit Handy und Tablet** (kein PC). Anleitungen deshalb kurz, Schritt für Schritt, in kleinen Etappen, mit genauen Menünamen und Hinweis, dass Knöpfe leicht anders heißen können. Er schreibt per Spracheingabe – Tippfehler/Verhörer wohlwollend deuten. Keine E-Mail-Adressen oder Schlüssel ins Repo schreiben.
+**Arbeitsweise:** Gearbeitet wird **nur mit Handy und Tablet** (kein PC). Anleitungen deshalb kurz, Schritt für Schritt, in kleinen Etappen, mit genauen Menünamen und Hinweis, dass Knöpfe leicht anders heißen können. Eingaben kommen per Spracheingabe – Tippfehler/Verhörer wohlwollend deuten. Keine E-Mail-Adressen oder Schlüssel ins Repo schreiben.
