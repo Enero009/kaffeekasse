@@ -207,7 +207,7 @@ Zusätzlich auf jeder Produktkarte **−1 / +1 Buttons**, damit man nicht immer 
 
 ---
 
-## 8. Angebote der Woche
+## 8. Angebote der Woche (GESTRICHEN – siehe §15, nur noch zur Info)
 
 Ziel: Anzeigen, welche Kaffeebohnen, Milch, Zucker aktuell bei Edeka, Rewe, Lidl, Kaufland, Aldi, Netto, Penny usw. im Angebot sind. Standort-PLZ in den Einstellungen (Standard: **84130 Dingolfing**).
 
