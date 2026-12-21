@@ -107,7 +107,7 @@ const balanceOf = async (p, name) => (await row(p, name).locator('span').first()
   check(!(await v.p.getByText('Kassenstand').count()), 'Viewer sieht keinen Kassenstand');
   check(!(await v.p.getByRole('link', { name: 'Verlauf' }).count()) && !(await v.p.getByRole('link', { name: 'Vorrat' }).count()), 'Viewer: keine Reiter Verlauf/Vorrat');
   check(await v.p.getByText(/^Kaffees seit /).isVisible(), 'Viewer: „Kaffees seit …“');
-  check(await v.p.getByText(/Zuletzt aktualisiert:/).isVisible(), 'Viewer: „Zuletzt aktualisiert“');
+  check(await v.p.getByText(/Letzter Stand:/).isVisible(), 'Viewer: „Letzter Stand“');
   check(!(await v.p.getByRole('link', { name: 'Anna Zeller' }).count()), 'Viewer: Namen nicht anklickbar');
   await v.p.screenshot({ path: `${OUT}/07-liste-viewer.png` });
   await v.p.goto('http://localhost:5173/verlauf');

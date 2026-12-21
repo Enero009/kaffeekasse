@@ -351,7 +351,7 @@ Testdaten wurden gelöscht, die echte Namensliste und der echte Anfangsbestand s
 6. `20261221010000_product_price.sql` – eingespielt (Preis pro Packung am Produkt merken)
 7. `20261222000000_phase4_offers.sql` – eingespielt (Status der automatischen Abläufe; legt auch die Angebote-Tabelle an, die Migration 8 wieder entfernt)
 8. `20261222010000_remove_offers.sql` – eingespielt (Angebote wieder entfernt)
-9. `20261223000000_team_view_list_period.sql` – eingespielt (Team-Konto sieht nur die Mitarbeiter-Liste, „Neue Liste beginnen“, „Zuletzt aktualisiert“)
+9. `20261223000000_team_view_list_period.sql` – eingespielt (Team-Konto sieht nur die Mitarbeiter-Liste, „Neue Liste beginnen“, „Letzter Stand“)
 
 Neue Migrationen immer als neue Datei mit späterem Zeitstempel anlegen, nie alte ändern. Tabellenrechte (`grant …`) immer ausdrücklich mitschreiben. Tests: `supabase/tests/run.sh` (Stub ist so streng wie Supabase), Browser-Test: `e2e/README.md`.
 
@@ -362,6 +362,6 @@ Neue Migrationen immer als neue Datei mit späterem Zeitstempel anlegen, nie alt
 4. Phase 5: `ANLEITUNG.md` für Kollegen (Link öffnen → Team-Login → „Zum Home-Bildschirm“).
 5. **Idee (noch nicht gebaut): Papier-Strichliste fotografieren.** Admin fotografiert die Kaffeeliste, eine KI liest Namen und Striche, Sichere werden übernommen, bei unsicheren Personen fragt die App nach (Prüf-Ansicht vor dem Buchen). Der Nutzer schickt ein Beispielfoto der echten Liste. Braucht vermutlich eine KI-Schnittstelle mit Bilderkennung (Schlüssel nur auf dem Server, Kosten klären).
 6. Oberfläche: Titel „Kaffeekasse VAM2“ (Abteilung VAM2, Schicht 2 muss nicht dastehen), erster Reiter heißt „Mitarbeiter“ statt „Liste“.
-7. **Team-Konto (viewer) sieht nur die Mitarbeiter-Liste:** Namen, Guthaben, Striche, „Kaffees seit …“, „Zuletzt aktualisiert“, Banner „Heute gibt … Kaffee aus“. Kein Kassenstand, kein Vorrat, kein Verlauf, keine Einstellungen, keine Detailseite, keine Knöpfe (auch in der Datenbank per RLS gesperrt).
+7. **Team-Konto (viewer) sieht nur die Mitarbeiter-Liste:** Namen, Guthaben, Striche, „Kaffees seit …“, „Letzter Stand“, Banner „Heute gibt … Kaffee aus“. Kein Kassenstand, kein Vorrat, kein Verlauf, keine Einstellungen, keine Detailseite, keine Knöpfe (auch in der Datenbank per RLS gesperrt).
 
 **Arbeitsweise:** Gearbeitet wird **nur mit Handy und Tablet** (kein PC). Anleitungen deshalb kurz, Schritt für Schritt, in kleinen Etappen, mit genauen Menünamen und Hinweis, dass Knöpfe leicht anders heißen können. Eingaben kommen per Spracheingabe – Tippfehler/Verhörer wohlwollend deuten. Keine E-Mail-Adressen oder Schlüssel ins Repo schreiben.
