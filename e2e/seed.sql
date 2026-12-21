@@ -1,5 +1,5 @@
 truncate bookings, rounds, stock_movements, products, employees cascade;
-update settings set opening_cash_cents = 5000;
+update settings set opening_cash_cents = 5000, list_started_at = date_trunc('week', now()) - interval '7 days';
 insert into employees (first_name, last_name) values
  ('Marcel','Aigner'),('Stefan','Bauer'),('Anna','Zeller'),('Lukas','Huber'),('Sabine','Ostermeier'),('Josef','Wimmer');
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';

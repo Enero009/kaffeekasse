@@ -27,9 +27,10 @@ function AppRoutes() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<ListPage />} />
-        <Route path="vorrat" element={<StockPage />} />
-        <Route path="verlauf" element={<HistoryPage />} />
-        <Route path="mitarbeiter/:id" element={<EmployeePage />} />
+        {/* Das Team-Konto sieht nur die Mitarbeiter-Liste */}
+        <Route path="vorrat" element={isAdmin ? <StockPage /> : <Navigate to="/" replace />} />
+        <Route path="verlauf" element={isAdmin ? <HistoryPage /> : <Navigate to="/" replace />} />
+        <Route path="mitarbeiter/:id" element={isAdmin ? <EmployeePage /> : <Navigate to="/" replace />} />
         <Route path="einstellungen" element={isAdmin ? <SettingsPage /> : <Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

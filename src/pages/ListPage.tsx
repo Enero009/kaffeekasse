@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Coffee, PackageOpen, PartyPopper, Plus, Search, Users, Wallet } from 'lucide-react'
+import { Clock, Coffee, PackageOpen, PartyPopper, Plus, Search, Users, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 import { AdminOnly, useAuth } from '@/auth/AuthProvider'
 import { JobWarnings } from '@/components/JobWarnings'
@@ -14,7 +14,8 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatCents } from '@/lib/money'
 import { compareNames, fullName } from '@/lib/names'
-import { periodLabel, periodStart, todayISO } from '@/lib/period'
+import { formatDateTime, formatShortDate } from '@/lib/labels'
+import { todayISO } from '@/lib/period'
 import { stockStatus } from '@/lib/stock'
 import { supabase } from '@/lib/supabase'
 import type { Booking, EmployeeBalance, Product, RoundOverview, Settings } from '@/lib/types'
@@ -27,28 +28,43 @@ const emptyCounts: Counts = { kaffee: 0, kaffeeFree: 0, tee: 0, teeFree: 0 }
 export function ListPage() {
   const { isAdmin } = useAuth()
   const settings = useQuery(() => supabase.from('settings').select('*').single<Settings>())
-  const period = settings.data?.tally_period ?? 'woche'
+  // Striche zählen seit Beginn der aktuellen Papierliste
+  const listStart = settings.data?.list_started_at ?? null
 
   const balances = useQuery(() =>
     supabase.from('employee_balances').select('*').eq('active', true).returns<EmployeeBalance[]>(),
   )
   const drinks = useQuery(
     () =>
-      supabase
-        .from('bookings')
-        .select('employee_id, type, quantity, round_id')
-        .in('type', ['kaffee', 'tee'])
-        .is('reversed_at', null)
-        .gte('created_at', periodStart(period).toISOString())
-        .returns<Pick<Booking, 'employee_id' | 'type' | 'quantity' | 'round_id'>[]>(),
-    [period],
+      listStart === null
+        ? Promise.resolve({ data: null, error: null })
+        : supabase
+            .from('bookings')
+            .select('employee_id, type, quantity, round_id')
+            .in('type', ['kaffee', 'tee'])
+            .is('reversed_at', null)
+            .gte('created_at', listStart)
+            .returns<Pick<Booking, 'employee_id' | 'type' | 'quantity' | 'round_id'>[]>(),
+    [listStart],
   )
+  const lastUpdate = useQuery(() => supabase.rpc('last_update'))
   const round = useQuery(() =>
     supabase.from('round_overview').select('*').eq('day', todayISO()).is('reversed_at', null).maybeSingle<RoundOverview>(),
   )
-  const cash = useQuery(() => supabase.from('cash_balance').select('cash_cents').single<{ cash_cents: number }>())
-  const stock = useQuery(() =>
-    supabase.from('products').select('name, stock, min_stock').eq('active', true).returns<Pick<Product, 'name' | 'stock' | 'min_stock'>[]>(),
+  // Kassenstand und Vorrat nur für Admins (die Datenbank liefert dem Team-Konto ohnehin nichts)
+  const cash = useQuery(
+    () =>
+      isAdmin
+        ? supabase.from('cash_balance').select('cash_cents').maybeSingle<{ cash_cents: number }>()
+        : Promise.resolve({ data: null, error: null }),
+    [isAdmin],
+  )
+  const stock = useQuery(
+    () =>
+      isAdmin
+        ? supabase.from('products').select('name, stock, min_stock').eq('active', true).returns<Pick<Product, 'name' | 'stock' | 'min_stock'>[]>()
+        : Promise.resolve({ data: null, error: null }),
+    [isAdmin],
   )
   const lowStock = (stock.data ?? []).filter((p) => stockStatus(p) !== 'ok')
 
@@ -83,6 +99,7 @@ export function ListPage() {
     void balances.reload()
     void drinks.reload()
     void cash.reload()
+    void lastUpdate.reload()
   }
 
   async function book(e: EmployeeBalance, item: 'kaffee' | 'tee') {
@@ -131,14 +148,21 @@ export function ListPage() {
         </Link>
       )}
 
-      <div className="grid grid-cols-2 gap-3">
-        <Stat icon={<Wallet />} label="Kassenstand" loading={cash.loading}>
-          {formatCents(cash.data?.cash_cents ?? 0, { sign: false })}
-        </Stat>
-        <Stat icon={<Coffee />} label={`Kaffees (${periodLabel(period)})`} loading={drinks.loading}>
+      <div className={cn('grid gap-3', isAdmin ? 'grid-cols-2' : 'grid-cols-1')}>
+        <AdminOnly>
+          <Stat icon={<Wallet />} label="Kassenstand" loading={cash.loading}>
+            {formatCents(cash.data?.cash_cents ?? 0, { sign: false })}
+          </Stat>
+        </AdminOnly>
+        <Stat icon={<Coffee />} label={listStart ? `Kaffees seit ${formatShortDate(listStart)}` : 'Kaffees'} loading={drinks.loading || settings.loading}>
           {coffeeTotal}
         </Stat>
       </div>
+      {lastUpdate.data && (
+        <p className="-mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Clock className="size-3.5" /> Zuletzt aktualisiert: {formatDateTime(lastUpdate.data as unknown as string)} Uhr
+        </p>
+      )}
 
       <AdminOnly>
         {!round.data && (
@@ -190,9 +214,13 @@ export function ListPage() {
                   <span className={cn('tabular w-[4.75rem] shrink-0 font-semibold', negative && 'text-destructive')}>
                     {formatCents(e.balance_cents)}
                   </span>
-                  <Link to={`/mitarbeiter/${e.employee_id}`} className="min-w-0 flex-1 break-words font-medium leading-tight hover:underline">
-                    {fullName(e)}
-                  </Link>
+                  {isAdmin ? (
+                    <Link to={`/mitarbeiter/${e.employee_id}`} className="min-w-0 flex-1 break-words font-medium leading-tight hover:underline">
+                      {fullName(e)}
+                    </Link>
+                  ) : (
+                    <span className="min-w-0 flex-1 break-words font-medium leading-tight">{fullName(e)}</span>
+                  )}
                   {isAdmin && (
                     <div className="flex shrink-0 gap-1.5">
                       <Button variant="outline" className="h-12 w-12 px-0 text-base" onClick={() => book(e, 'kaffee')} aria-label={`Kaffee für ${e.first_name}`}>

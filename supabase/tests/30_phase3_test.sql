@@ -41,11 +41,14 @@ update products set min_stock = 3, watched = true where barcode = '4006067084256
 select t((select min_stock from products where barcode = '4006067084256') = 3, 'Admin ändert Mindestbestand');
 reset role;
 
--- Viewer
+-- Viewer (sieht den Vorrat nicht mehr, siehe Migration team_view)
+select id as pid from products limit 1 \gset
+select set_config('kk.pid', :'pid', false);
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
-select t((select count(*) from products) = 1, 'Viewer sieht Vorrat');
-do $$ begin insert into stock_movements (product_id, delta, reason) select id, 1, 'einkauf' from products; perform t(false,'Viewer bucht Vorrat'); exception when insufficient_privilege then perform t(true,'Viewer kann keine Lagerbewegung buchen'); end $$;
+select t((select count(*) from products) = 0, 'Viewer sieht den Vorrat nicht');
+do $$ begin insert into stock_movements (product_id, delta, reason) values (current_setting('kk.pid')::uuid, 1, 'einkauf'); perform t(false,'Viewer bucht Vorrat'); exception when insufficient_privilege then perform t(true,'Viewer kann keine Lagerbewegung buchen'); end $$;
 do $$ begin insert into products (name, category) values ('x', 'milch'); perform t(false,'Viewer Produkt'); exception when insufficient_privilege then perform t(true,'Viewer kann kein Produkt anlegen'); end $$;
 update stock_movements set reversed_at = null;
 update products set min_stock = 0;
+reset role;
 select t((select min_stock from products) = 3, 'Viewer kann Produkt nicht ändern');

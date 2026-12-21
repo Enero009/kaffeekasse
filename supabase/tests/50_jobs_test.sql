@@ -14,7 +14,7 @@ do $$ begin perform report_job('wachhalten', true); perform t(false,'report_job'
 reset role;
 
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
-select t((select count(*) from jobs) = 1, 'Viewer sieht Status');
+select t((select count(*) from jobs) = 0, 'Viewer sieht den Status nicht (nur Admins)');
 do $$ begin update jobs set last_ok_at = now(); perform t(false,'Viewer ändert Status'); exception when insufficient_privilege then perform t(true,'Viewer kann Status nicht ändern'); end $$;
 reset role;
 

@@ -57,11 +57,30 @@ async function page(browser, sub) {
   check(csv.includes('Datum;Uhrzeit;Name;Art;Anzahl;Betrag (€);Notiz;Storniert') && csv.includes(';Kaffee;1;-0,50;'), 'CSV Buchungen mit Kaffee −0,50');
   await p.screenshot({ path: `${OUT}/p4-04-einstellungen.png`, fullPage: true });
 
+  // 3b. Neue Liste beginnen → Striche auf 0, Guthaben bleiben
+  sql("update bookings set created_at = created_at - interval '7 days'"); // Testdaten vor heute legen
+  await p.goto('http://localhost:5173/');
+  await p.getByText(/^Kaffees seit /).waitFor();
+  await p.waitForTimeout(500);
+  const before = await p.getByText(/^Kaffees seit /).locator('..').innerText();
+  await p.goto('http://localhost:5173/einstellungen');
+  p.once('dialog', (d) => d.accept());
+  await p.getByRole('button', { name: 'Neue Liste beginnen' }).click();
+  await p.getByText('Neue Liste begonnen').waitFor();
+  await p.locator('text=Strichliste').locator('xpath=ancestor::*[@data-slot="card"][1]').screenshot({ path: `${OUT}/p4-05-strichliste.png` }).catch(() => {});
+  await p.goto('http://localhost:5173/');
+  await p.getByText(/^Kaffees seit /).waitFor();
+  await p.waitForTimeout(500);
+  const after = await p.getByText(/^Kaffees seit /).locator('..').innerText();
+  const n = (t) => Number(t.match(/(\d+)\s*$/)?.[1]);
+  check(n(before) > 0 && n(after) === 0, `Neue Liste: Kaffees ${n(before)} → ${n(after)}`);
+  await p.screenshot({ path: `${OUT}/p4-06-neue-liste.png` });
+
   // 4. Viewer sieht keine Admin-Hinweise
   sql("update jobs set last_run_at = null, last_ok_at = null, last_error = null");
   const v = await page(browser, TEAM);
   await v.goto('http://localhost:5173/');
-  await v.getByText('Kassenstand').waitFor();
+  await v.getByText(/^Kaffees seit /).waitFor();
   await v.waitForTimeout(500);
   check(!(await v.getByText('Wachhalten der Datenbank').count()), 'Viewer: keine Admin-Hinweise');
 

@@ -12,6 +12,8 @@ export type Settings = {
   opening_cash_cents: number
   round_amount_cents: number
   tally_period: 'woche' | 'monat'
+  /** Beginn der aktuellen Papierliste – Striche zählen ab hier */
+  list_started_at: string
   sort_by: 'vorname' | 'nachname'
   location_zip: string
   location_city: string

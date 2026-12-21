@@ -26,5 +26,5 @@ reset role;
 
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 update products set last_price_cents = 1;
-select t(lp() = 1299, 'Viewer kann Preis nicht ändern');
 reset role;
+select t(lp() = 1299, 'Viewer kann Preis nicht ändern');

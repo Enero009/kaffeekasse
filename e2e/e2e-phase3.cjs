@@ -124,8 +124,10 @@ let P; (async () => {
   // 8. Viewer
   const v = await open(browser, TEAM);
   await v.goto('http://localhost:5173/vorrat');
-  await v.getByText('Crema ganze Bohne').first().waitFor();
-  check(!(await v.getByRole('button', { name: 'Scannen' }).count()) && !(await v.getByRole('button', { name: /−1$/ }).count()), 'Viewer: kein Scannen, keine ±1');
+  await v.waitForURL('http://localhost:5173/');
+  await v.getByText(/^Kaffees seit /).waitFor();
+  await v.waitForTimeout(500);
+  check(!(await v.getByText('Crema ganze Bohne').count()) && !(await v.getByText('Nachkaufen').count()), 'Viewer: kein Vorrat, keine Vorrats-Hinweise');
   await v.screenshot({ path: `${OUT}/p3-07-viewer.png` });
 
   await browser.close();

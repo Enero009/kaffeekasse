@@ -54,7 +54,9 @@ select t((select count(*) from employee_balances) = 2, 'Viewer kann Liste lesen'
 do $$ begin insert into bookings (employee_id,type,amount_cents) select id,'einzahlung',100000 from employees limit 1; perform t(false,'Viewer bucht'); exception when insufficient_privilege then perform t(true,'Viewer kann keine Buchung anlegen'); end $$;
 do $$ begin insert into employees (first_name) values ('Hacker'); perform t(false,'Viewer legt MA an'); exception when insufficient_privilege then perform t(true,'Viewer kann keine Mitarbeiter anlegen'); end $$;
 update bookings set reversed_at = now();
+reset role;
 select t((select count(*) from bookings where reversed_at is not null) = 1, 'Viewer kann nicht stornieren');
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 update profiles set role = 'admin';
 select t((select role from profiles where user_id = auth.uid()) = 'viewer', 'Viewer kann sich nicht zum Admin machen');
 select t((select count(*) from profiles) = 1, 'Viewer sieht nur eigenes Profil');

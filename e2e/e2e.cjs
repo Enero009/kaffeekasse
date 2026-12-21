@@ -104,7 +104,15 @@ const balanceOf = async (p, name) => (await row(p, name).locator('span').first()
   await v.p.waitForTimeout(500);
   check(!(await v.p.getByRole('button', { name: /Kaffee für/ }).count()), 'Viewer sieht keine Buchungs-Buttons');
   check(await v.p.getByText('Heute gibt Marcel Aigner Kaffee aus').isVisible(), 'Banner auch für Viewer');
+  check(!(await v.p.getByText('Kassenstand').count()), 'Viewer sieht keinen Kassenstand');
+  check(!(await v.p.getByRole('link', { name: 'Verlauf' }).count()) && !(await v.p.getByRole('link', { name: 'Vorrat' }).count()), 'Viewer: keine Reiter Verlauf/Vorrat');
+  check(await v.p.getByText(/^Kaffees seit /).isVisible(), 'Viewer: „Kaffees seit …“');
+  check(await v.p.getByText(/Zuletzt aktualisiert:/).isVisible(), 'Viewer: „Zuletzt aktualisiert“');
+  check(!(await v.p.getByRole('link', { name: 'Anna Zeller' }).count()), 'Viewer: Namen nicht anklickbar');
   await v.p.screenshot({ path: `${OUT}/07-liste-viewer.png` });
+  await v.p.goto('http://localhost:5173/verlauf');
+  await v.p.waitForURL('http://localhost:5173/');
+  check(true, 'Viewer: /verlauf leitet zur Liste um');
   const r = await fetch('http://localhost:54321/rest/v1/rpc/book_drink', {
     method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${v.token}`, apikey: 'anon' },
     body: JSON.stringify({ p_employee_id: '00000000-0000-0000-0000-000000000000', p_item: 'kaffee' }),

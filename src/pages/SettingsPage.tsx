@@ -8,7 +8,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
+import { formatShortDate } from '@/lib/labels'
 import { formatCents, parseEuroToCents } from '@/lib/money'
+import { todayISO } from '@/lib/period'
 import { supabase } from '@/lib/supabase'
 import { parseNameList, type ImportRow } from '@/lib/csv'
 import { compareNames, fullName } from '@/lib/names'
@@ -20,6 +22,7 @@ export function SettingsPage() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold">Einstellungen</h1>
+      <ListCard />
       <GeneralSettings />
       <PricesCard />
       <EmployeesCard />
@@ -31,18 +34,62 @@ export function SettingsPage() {
   )
 }
 
+/** Abrechnung: neue Papierliste → Striche in der App beginnen wieder bei 0 (Guthaben bleiben). */
+function ListCard() {
+  const { data, loading, reload } = useQuery(() => supabase.from('settings').select('list_started_at').single<Pick<Settings, 'list_started_at'>>())
+  const [day, setDay] = useState(todayISO())
+  const [busy, setBusy] = useState(false)
+
+  async function start() {
+    if (!day || day > todayISO()) return toast.error('Bitte ein Datum bis heute wählen.')
+    const [y, m, d] = day.split('-').map(Number)
+    const startAt = new Date(y, m - 1, d)
+    if (!window.confirm(`Neue Liste ab ${formatShortDate(startAt.toISOString())} beginnen?\n\nDie Striche in der App beginnen wieder bei 0. Die Guthaben bleiben, alle Buchungen bleiben im Verlauf.`)) return
+    setBusy(true)
+    const { error } = await supabase.from('settings').update({ list_started_at: startAt.toISOString() }).eq('id', true)
+    setBusy(false)
+    if (error) return toast.error('Fehlgeschlagen: ' + error.message)
+    toast.success('Neue Liste begonnen – Striche stehen auf 0')
+    reload()
+  }
+
+  if (loading) return <Skeleton className="h-40" />
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Strichliste</CardTitle>
+        <CardDescription>
+          Bei der Abrechnung, wenn eine neue Papierliste ausgedruckt wird: neue Liste beginnen. Die Striche stehen dann wieder auf 0, die
+          Guthaben laufen weiter.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <p className="text-sm">
+          Aktuelle Liste seit: <span className="font-semibold">{data ? formatShortDate(data.list_started_at) : '–'}</span>
+        </p>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="list-start">Neue Liste ab</Label>
+          <Input id="list-start" type="date" max={todayISO()} value={day} onChange={(e) => setDay(e.target.value)} />
+        </div>
+        <Button variant="outline" onClick={start} disabled={busy}>
+          Neue Liste beginnen
+        </Button>
+      </CardContent>
+    </Card>
+  )
+}
+
 function GeneralSettings() {
   const { data, loading, reload } = useQuery(() => supabase.from('settings').select('*').single<Settings>())
   const [opening, setOpening] = useState('')
   const [sortBy, setSortBy] = useState<Settings['sort_by']>('vorname')
-  const [period, setPeriod] = useState<Settings['tally_period']>('woche')
   const [roundAmount, setRoundAmount] = useState('')
 
   useEffect(() => {
     if (!data) return
     setOpening((data.opening_cash_cents / 100).toFixed(2).replace('.', ','))
     setSortBy(data.sort_by)
-    setPeriod(data.tally_period)
     setRoundAmount((data.round_amount_cents / 100).toFixed(2).replace('.', ','))
   }, [data])
 
@@ -53,7 +100,7 @@ function GeneralSettings() {
     if (round === null || round < 0) return toast.error('Betrag „Kaffee ausgeben“ ist ungültig.')
     const { error } = await supabase
       .from('settings')
-      .update({ opening_cash_cents: cents, round_amount_cents: round, sort_by: sortBy, tally_period: period, updated_at: new Date().toISOString() })
+      .update({ opening_cash_cents: cents, round_amount_cents: round, sort_by: sortBy, updated_at: new Date().toISOString() })
       .eq('id', true)
     if (error) return toast.error('Speichern fehlgeschlagen: ' + error.message)
     toast.success('Einstellungen gespeichert')
@@ -76,10 +123,6 @@ function GeneralSettings() {
         <div className="flex flex-col gap-2">
           <Label>Sortierung</Label>
           <Segmented value={sortBy} onChange={setSortBy} options={[['vorname', 'Vorname'], ['nachname', 'Nachname']]} />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label>Striche anzeigen für</Label>
-          <Segmented value={period} onChange={setPeriod} options={[['woche', 'Aktuelle Woche'], ['monat', 'Aktueller Monat']]} />
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="round">Betrag „Kaffee ausgeben“ (€)</Label>
