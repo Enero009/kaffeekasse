@@ -109,8 +109,8 @@ let P; (async () => {
 
   // 6. Kassenstand und Startseiten-Hinweis
   await p.goto('http://localhost:5173/');
-  await p.getByText('Nachkaufen:').waitFor();
   const cashAfter = await cash(p);
+  check(!(await p.getByText('Nachkaufen:').count()), 'Kein Nachkaufen-Hinweis auf der Mitarbeiter-Seite');
   check(cashBefore === '90,00 €' && cashAfter === '64,02 €', `Einkauf mindert Kasse (${cashBefore} → ${cashAfter})`);
   await p.screenshot({ path: `${OUT}/p3-06-start.png` });
 

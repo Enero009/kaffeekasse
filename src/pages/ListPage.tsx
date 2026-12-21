@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Clock, Coffee, PackageOpen, PartyPopper, Plus, Search, Users, Wallet } from 'lucide-react'
+import { Clock, Coffee, PartyPopper, Plus, Search, Users, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 import { AdminOnly, useAuth } from '@/auth/AuthProvider'
 import { JobWarnings } from '@/components/JobWarnings'
@@ -16,9 +16,8 @@ import { formatCents } from '@/lib/money'
 import { compareNames, fullName } from '@/lib/names'
 import { formatDateTime, formatShortDate } from '@/lib/labels'
 import { todayISO } from '@/lib/period'
-import { stockStatus } from '@/lib/stock'
 import { supabase } from '@/lib/supabase'
-import type { Booking, EmployeeBalance, Product, RoundOverview, Settings } from '@/lib/types'
+import type { Booking, EmployeeBalance, RoundOverview, Settings } from '@/lib/types'
 import { useQuery } from '@/lib/useQuery'
 import { cn } from '@/lib/utils'
 
@@ -51,7 +50,7 @@ export function ListPage() {
   const round = useQuery(() =>
     supabase.from('round_overview').select('*').eq('day', todayISO()).is('reversed_at', null).maybeSingle<RoundOverview>(),
   )
-  // Kassenstand und Vorrat nur für Admins (die Datenbank liefert dem Team-Konto ohnehin nichts)
+  // Kassenstand nur für Admins (die Datenbank liefert dem Team-Konto ohnehin nichts)
   const cash = useQuery(
     () =>
       isAdmin
@@ -59,14 +58,6 @@ export function ListPage() {
         : Promise.resolve({ data: null, error: null }),
     [isAdmin],
   )
-  const stock = useQuery(
-    () =>
-      isAdmin
-        ? supabase.from('products').select('name, stock, min_stock').eq('active', true).returns<Pick<Product, 'name' | 'stock' | 'min_stock'>[]>()
-        : Promise.resolve({ data: null, error: null }),
-    [isAdmin],
-  )
-  const lowStock = (stock.data ?? []).filter((p) => stockStatus(p) !== 'ok')
 
   const [search, setSearch] = useState('')
   const [onlyNegative, setOnlyNegative] = useState(false)
@@ -136,17 +127,6 @@ export function ListPage() {
 
       <JobWarnings />
 
-      {lowStock.length > 0 && (
-        <Link
-          to="/vorrat"
-          className="flex items-center gap-2 rounded-xl border border-orange-400/50 bg-orange-100 px-4 py-3 text-sm text-orange-900 dark:bg-orange-950/40 dark:text-orange-200"
-        >
-          <PackageOpen className="size-5 shrink-0" />
-          <span>
-            <span className="font-semibold">Nachkaufen:</span> {lowStock.map((p) => p.name).join(', ')}
-          </span>
-        </Link>
-      )}
 
       <div className={cn('grid gap-3', isAdmin ? 'grid-cols-2' : 'grid-cols-1')}>
         <AdminOnly>
