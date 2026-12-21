@@ -353,7 +353,7 @@ Testdaten wurden gelöscht, die echte Namensliste und der echte Anfangsbestand s
 Neue Migrationen immer als neue Datei mit späterem Zeitstempel anlegen, nie alte ändern. Tabellenrechte (`grant …`) immer ausdrücklich mitschreiben. Tests: `supabase/tests/run.sh` (Stub ist so streng wie Supabase), Browser-Test: `e2e/README.md`.
 
 **Nächste Schritte:**
-1. Phase 3 am Handy weiter testen (Scannen auf iPhone und Android, Taschenlampe, Preis pro Packung). Safari im normalen Modus zeigte noch eine alte zwischengespeicherte Version – bis das geklärt ist, wird im privaten Tab getestet.
+1. Phase 3 am Handy getestet (21.12.2026): Scannen, Taschenlampe, Preis pro Packung funktionieren. Offen: Safari im normalen Modus zeigte noch eine alte zwischengespeicherte Version – bis das geklärt ist, wird im privaten Tab gearbeitet.
 2. Phase 4: Angebote & Extras (CSV-Export, Keep-alive gegen Supabase-Pause). Vorher klären: Apify/kaufDA ja oder nein.
 
 **Arbeitsweise:** Gearbeitet wird **nur mit Handy und Tablet** (kein PC). Anleitungen deshalb kurz, Schritt für Schritt, in kleinen Etappen, mit genauen Menünamen und Hinweis, dass Knöpfe leicht anders heißen können. Eingaben kommen per Spracheingabe – Tippfehler/Verhörer wohlwollend deuten. Keine E-Mail-Adressen oder Schlüssel ins Repo schreiben.
