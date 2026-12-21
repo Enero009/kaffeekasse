@@ -96,27 +96,8 @@ export type StockMovement = {
   products?: { name: string } | null
 }
 
-export type OfferCategory = 'bohnen' | 'milch' | 'zucker' | 'tee' | 'sonstiges'
-
-export type Offer = {
-  id: string
-  source: string
-  retailer: string
-  title: string
-  brand: string | null
-  category: OfferCategory
-  price_cents: number
-  old_price_cents: number | null
-  unit_price: string | null
-  valid_from: string | null
-  valid_to: string | null
-  image_url: string | null
-  url: string | null
-  created_at: string
-}
-
 export type Job = {
-  name: 'angebote' | 'wachhalten'
+  name: 'wachhalten'
   last_run_at: string | null
   last_ok_at: string | null
   last_error: string | null

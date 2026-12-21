@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom'
-import { Coffee, History, List, LogOut, Moon, Package, Settings, Sun, Tag } from 'lucide-react'
+import { Coffee, History, List, LogOut, Moon, Package, Settings, Sun } from 'lucide-react'
 import { useAuth } from '@/auth/AuthProvider'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -9,7 +9,6 @@ import { cn } from '@/lib/utils'
 const tabs = [
   { to: '/', label: 'Liste', icon: List, admin: false },
   { to: '/vorrat', label: 'Vorrat', icon: Package, admin: false },
-  { to: '/angebote', label: 'Angebote', icon: Tag, admin: false },
   { to: '/verlauf', label: 'Verlauf', icon: History, admin: false },
   { to: '/einstellungen', label: 'Einstellungen', icon: Settings, admin: true },
 ]

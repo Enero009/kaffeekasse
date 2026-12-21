@@ -1,4 +1,4 @@
-// Phase 4: Angebote, Hinweise bei Problemen, CSV-Export. Aufruf: node e2e/e2e-phase4.cjs <screenshot-ordner>
+// Phase 4: Hinweise bei Problemen (Wachhalten), CSV-Export. Aufruf: node e2e/e2e-phase4.cjs <screenshot-ordner>
 const { chromium } = require('playwright');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -33,53 +33,22 @@ async function page(browser, sub) {
   await p.getByText('Wachhalten der Datenbank ist noch nicht eingerichtet.').waitFor();
   check(true, 'Admin sieht Hinweis „noch nicht eingerichtet“ auf der Startseite');
 
-  // 2. Angebote-Seite
-  await p.goto('http://localhost:5173/angebote');
-  await p.getByText('H-Milch 1,5 % 1 l').waitFor();
-  check(!(await p.getByText('Abgelaufen').count()), 'Abgelaufene Angebote werden nicht gezeigt');
-  check(await p.getByText('Eure Sorte im Angebot').isVisible(), 'Beobachtete Sorte wird hervorgehoben');
-  const fav = p.locator('section', { hasText: 'Eure Sorte im Angebot' });
-  check((await fav.textContent()).includes('Teströsterei Crema 1 kg'), 'Richtiges Angebot als „Eure Sorte“');
-  check(await p.getByText(/^\(ab \S+ \d\d\.\d\d\. – \S+ \d\d\.\d\d\.\)$/).first().isVisible(), 'Späterer Start: „(ab Do. … – Sa. …)“');
-  check(await p.getByText(/^\(nur \S+ \d\d\.\d\d\.\)$/).isVisible(), 'Ein-Tages-Angebot: „(nur …)“');
-  check(await p.getByText('11,99 €/kg').first().isVisible(), 'Grundpreis angezeigt');
-  await p.screenshot({ path: `${OUT}/p4-01-angebote.png`, fullPage: true });
+  check(!(await p.getByRole('link', { name: 'Angebote' }).count()), 'Kein Angebote-Tab mehr');
 
-  // 3. Händler-Filter
-  await p.getByRole('button', { name: 'Lidl', exact: true }).click();
-  check(!(await p.getByText('Feinzucker 1 kg').count()) && (await p.getByText('H-Milch 1,5 % 1 l').isVisible()), 'Filter nach Markt');
-  await p.getByRole('button', { name: 'Alle', exact: true }).click();
-
-  // 4. Angebot selbst eintragen und wieder löschen
-  await p.getByRole('button', { name: 'Angebot' }).click();
-  check(await p.evaluate(() => document.activeElement?.tagName !== 'INPUT'), 'Dialog öffnet ohne Tastatur');
-  await p.getByRole('button', { name: 'EDEKA', exact: true }).click();
-  await p.getByLabel('Produkt').fill('Würfelzucker 500 g');
-  await p.getByRole('button', { name: '🍬 Zucker' }).click();
-  await p.getByLabel('Angebotspreis (€)').fill('0,79');
-  await p.getByLabel('Normalpreis (€)').fill('1,09');
-  await p.screenshot({ path: `${OUT}/p4-02-eintragen.png` });
-  await p.getByRole('button', { name: 'Speichern' }).click();
-  await p.getByText('Würfelzucker 500 g').waitFor();
-  check(true, 'Admin trägt Angebot selbst ein');
-  check(await p.getByRole('button', { name: 'Angebot löschen' }).count() === 1, 'Nur selbst eingetragene Angebote löschbar');
-  p.once('dialog', (d) => d.accept());
-  await p.getByRole('button', { name: 'Angebot löschen' }).click();
-  await p.getByText('Würfelzucker 500 g').waitFor({ state: 'detached' });
-  check(true, 'Selbst eingetragenes Angebot gelöscht');
-
-  // 5. Prospekt-Links
-  check((await p.getByRole('link', { name: /Kaufland/ }).getAttribute('href')).startsWith('https://www.kaufland.de'), 'Prospekt-Links vorhanden');
-
-  // 6. Einstellungen: Automatik + Fehler eines Abrufs
-  sql("update jobs set last_run_at = now(), last_ok_at = now() where name = 'wachhalten'; update jobs set last_run_at = now(), last_error = 'Quelle antwortet nicht (HTTP 403)' where name = 'angebote';");
+  // 2. Einstellungen: Fehler beim Wachhalten wird angezeigt, Erfolg lässt den Hinweis verschwinden
+  sql("update jobs set last_run_at = now(), last_error = 'Netzwerkfehler (Test)'");
   await p.goto('http://localhost:5173/einstellungen');
-  await p.getByText('Angebote-Abruf fehlgeschlagen: Quelle antwortet nicht (HTTP 403)').first().waitFor();
-  check(await p.getByText('Letzter Fehler: Quelle antwortet nicht (HTTP 403)').isVisible(), 'Fehler des Angebote-Abrufs wird angezeigt');
-  check(!(await p.getByText('noch nicht eingerichtet').count()), 'Wachhalten ok → kein Hinweis mehr');
+  await p.getByText('Wachhalten der Datenbank fehlgeschlagen: Netzwerkfehler (Test)').first().waitFor();
+  check(await p.getByText('Letzter Fehler: Netzwerkfehler (Test)').isVisible(), 'Fehler beim Wachhalten wird angezeigt');
   await p.locator('#automatik').screenshot({ path: `${OUT}/p4-03-automatik.png` });
+  sql("update jobs set last_run_at = now(), last_ok_at = now(), last_error = null");
+  await p.goto('http://localhost:5173/');
+  await p.getByText('Kassenstand').waitFor();
+  await p.waitForTimeout(500);
+  check(!(await p.getByText('Wachhalten der Datenbank').count()), 'Wachhalten ok → kein Hinweis mehr');
+  await p.goto('http://localhost:5173/einstellungen');
 
-  // 7. CSV-Export Guthaben + Buchungen
+  // 3. CSV-Export Guthaben + Buchungen
   let [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Guthaben aller Mitarbeiter (heute)' }).click()]);
   let csv = fs.readFileSync(await dl.path(), 'utf8');
   check(csv.startsWith('\uFEFFName;Guthaben (€);Aktiv') && /\r\n.+;-?\d+,\d\d;ja/.test(csv), `CSV Guthaben (${csv.split('\r\n').length - 2} Zeilen)`);
@@ -88,11 +57,13 @@ async function page(browser, sub) {
   check(csv.includes('Datum;Uhrzeit;Name;Art;Anzahl;Betrag (€);Notiz;Storniert') && csv.includes(';Kaffee;1;-0,50;'), 'CSV Buchungen mit Kaffee −0,50');
   await p.screenshot({ path: `${OUT}/p4-04-einstellungen.png`, fullPage: true });
 
-  // 8. Viewer
+  // 4. Viewer sieht keine Admin-Hinweise
+  sql("update jobs set last_run_at = null, last_ok_at = null, last_error = null");
   const v = await page(browser, TEAM);
-  await v.goto('http://localhost:5173/angebote');
-  await v.getByText('H-Milch 1,5 % 1 l').waitFor();
-  check(!(await v.getByRole('button', { name: 'Angebot' }).count()) && !(await v.getByText('fehlgeschlagen').count()), 'Viewer: kein Eintragen, keine Admin-Hinweise');
+  await v.goto('http://localhost:5173/');
+  await v.getByText('Kassenstand').waitFor();
+  await v.waitForTimeout(500);
+  check(!(await v.getByText('Wachhalten der Datenbank').count()), 'Viewer: keine Admin-Hinweise');
 
   await browser.close();
   console.log(failed ? `${failed} FEHLER` : 'ALLES OK');

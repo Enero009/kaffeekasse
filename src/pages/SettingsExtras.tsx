@@ -14,7 +14,6 @@ import type { Booking, Job } from '@/lib/types'
 import { useQuery } from '@/lib/useQuery'
 
 const JOB_LABELS: Record<Job['name'], { title: string; when: string }> = {
-  angebote: { title: 'Angebote abrufen', when: 'jeden Montag früh' },
   wachhalten: { title: 'Datenbank wachhalten', when: 'jeden Donnerstag früh' },
 }
 
@@ -45,7 +44,7 @@ export function AutomationCard() {
     <Card id="automatik">
       <CardHeader>
         <CardTitle>Automatik</CardTitle>
-        <CardDescription>Läuft von selbst auf dem Server. Wenn etwas nicht klappt, erscheint ein roter Hinweis.</CardDescription>
+        <CardDescription>Läuft von selbst auf dem Server und verhindert, dass Supabase die Datenbank nach 7 Tagen ohne Nutzung pausiert. Wenn etwas nicht klappt, erscheint ein roter Hinweis.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <JobWarnings link={false} />
@@ -60,7 +59,6 @@ export function AutomationCard() {
                 </div>
                 <div className="text-xs text-muted-foreground">
                   {j.last_ok_at ? `Zuletzt erfolgreich: ${formatDateTime(j.last_ok_at)}` : 'Noch nie gelaufen'}
-                  {j.name === 'angebote' && j.last_count !== null ? ` · ${j.last_count} Angebote` : ''}
                 </div>
                 {j.last_error && <div className="mt-1 text-xs text-destructive">Letzter Fehler: {j.last_error}</div>}
               </div>

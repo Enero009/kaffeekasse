@@ -33,14 +33,14 @@ const cash = async (p) => {
   return (await box.innerText()).split('\n').pop().trim();
 };
 
-(async () => {
+let P; (async () => {
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${VIDEO}`] });
   const p = await open(browser, ADMIN);
   await p.goto('http://localhost:5173/');
   await p.getByText('Kassenstand').waitFor();
   const cashBefore = await cash(p);
 
-  await p.goto('http://localhost:5173/vorrat');
+  P = p; await p.goto('http://localhost:5173/vorrat');
   await p.getByText('Noch keine Produkte').waitFor();
   await p.screenshot({ path: `${OUT}/p3-01-leer.png` });
 
@@ -98,6 +98,7 @@ const cash = async (p) => {
   await p.getByLabel('Name').fill('Vollmilch 1,5 %');
   await p.getByRole('button', { name: '🥛 Milch' }).click();
   await p.getByRole('button', { name: 'Anlegen' }).click();
+  await p.getByRole('button', { name: '+1 einbuchen' }).waitFor(); // erst wenn das Einkaufs-Fenster offen ist
   await p.getByLabel('Preis pro Packung (€)').fill('1,19');
   await p.getByRole('button', { name: 'Privat' }).click();
   await p.getByRole('button', { name: '+1 einbuchen' }).click();
@@ -113,7 +114,7 @@ const cash = async (p) => {
   await p.screenshot({ path: `${OUT}/p3-06-start.png` });
 
   // 7. Storno des Einkaufs → Kasse zurück (Bestand 0, Einkauf +2 → würde negativ → abgelehnt)
-  await p.goto('http://localhost:5173/vorrat');
+  P = p; await p.goto('http://localhost:5173/vorrat');
   await p.getByText('Letzte Lagerbuchungen').waitFor();
   const rows = p.locator('li', { hasText: 'Aufgebraucht' });
   await rows.first().getByRole('button', { name: 'Stornieren' }).click();
@@ -129,4 +130,4 @@ const cash = async (p) => {
 
   await browser.close();
   process.exit(failed ? 1 : 0);
-})().catch((e) => { console.log('FAIL Exception', e.message.split('\n')[0]); process.exit(1); });
+})().catch(async (e) => { console.log('FAIL Exception', e.message.split('\n')[0]); if (P) await P.screenshot({ path: `${OUT}/p3-fehler.png` }).catch(() => {}); process.exit(1); });

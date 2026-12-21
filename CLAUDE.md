@@ -15,7 +15,7 @@ Eine moderne **Webseite** für die Kaffeekasse unserer Abteilung: Jeder Kollege 
 - **Einzahlungen** und **Spenden**
 - **„Kaffee ausgeben“**: jemand zahlt pauschal **10 €** (z. B. Geburtstag), dann ist Kaffee/Tee an dem Tag für alle gratis
 - **Vorrat**: Kaffeebohnen, Milch, Zucker (und Tee) – per **Barcode-Scan** mit dem Handy
-- **Angebote**: welche Kaffeebohnen/Milch/Zucker diese Woche bei Edeka, Rewe, Lidl, Kaufland usw. im Angebot sind
+- ~~**Angebote**~~ (gestrichen, siehe §15)
 - **Rollen**: Admins dürfen bearbeiten, alle anderen nur ansehen
 
 Sprache der Oberfläche: **Deutsch**. Währung: Euro, intern immer in **Cent als Integer** rechnen (keine Fließkommazahlen für Geld).
@@ -349,13 +349,15 @@ Testdaten wurden gelöscht, die echte Namensliste und der echte Anfangsbestand s
 4. `20261220030000_round_no_tally.sql` – eingespielt (neue Runden-Regel, siehe 14.7)
 5. `20261221000000_phase3_stock.sql` – eingespielt (Vorrat: Storno, Bestand ≥ 0)
 6. `20261221010000_product_price.sql` – eingespielt (Preis pro Packung am Produkt merken)
-7. `20261222000000_phase4_offers.sql` – **muss noch eingespielt werden** (Angebote, Status der Abrufe, Standort Landshut 84028)
+7. `20261222000000_phase4_offers.sql` – **muss noch eingespielt werden** (Status der automatischen Abläufe; legt auch die Angebote-Tabelle an, die Migration 8 wieder entfernt)
+8. `20261222010000_remove_offers.sql` – **muss noch eingespielt werden** (Angebote wieder entfernt)
 
 Neue Migrationen immer als neue Datei mit späterem Zeitstempel anlegen, nie alte ändern. Tabellenrechte (`grant …`) immer ausdrücklich mitschreiben. Tests: `supabase/tests/run.sh` (Stub ist so streng wie Supabase), Browser-Test: `e2e/README.md`.
 
 **Nächste Schritte:**
 1. Phase 3 am Handy getestet (21.12.2026): Scannen, Taschenlampe, Preis pro Packung funktionieren. Offen: Safari im normalen Modus zeigte noch eine alte zwischengespeicherte Version – bis das geklärt ist, wird im privaten Tab gearbeitet.
-2. Phase 4 gebaut (22.12.2026): Angebote-Tab (selbst eintragen, Prospekt-Links, „Eure Sorte im Angebot“, Gültigkeit klein in Klammern neben dem Preis), rote Hinweise bei Problemen, CSV-Export, Wachhalten donnerstags über Netlify. Noch zu tun: Migration 7 einspielen, in Netlify `SUPABASE_SECRET_KEY` setzen, dann in den Einstellungen „Verbindung prüfen“.
-3. Automatischer Angebote-Abruf: Entscheidung: kein Apify; Abruf **nur einmal pro Woche, montags**; Standort 84028 Landshut (Preise der Ketten sind überall gleich); Märkte REWE, EDEKA, Kaufland, Lidl, Netto (alle Prospekte Mo–Sa); Angebote, die erst ab einem späteren Tag gelten, sollen das zeigen. Wichtig sind nur **Kaffeebohnen und Milch** (Tee und Zucker nicht abrufen). Marktguru (inoffizielle Schnittstelle mit aus der Webseite ausgelesenem Schlüssel) wird **nicht** genutzt: nicht erlaubt, der Nutzer will nichts Unerlaubtes. Apify/kaufDA wäre dieselbe Grauzone (~1 $/Monat, im kostenlosen Apify-Guthaben). Saubere Wege: Angebote selbst eintragen (fertig), Anbieter um offiziellen Zugang bitten. Entscheidung offen. Erkennungsregeln für ganze Bohnen: `netlify/lib/classify.mts` (+ Test). Bei Fehlern im Abruf muss die App einen Hinweis zeigen (Tabelle `jobs`, Funktion `report_job`).
+2. Phase 4 gebaut: CSV-Export, Wachhalten donnerstags über Netlify (`netlify/functions/wachhalten.mts`), rote Hinweise bei Problemen, „Verbindung prüfen“. Noch zu tun: Migrationen 7 und 8 einspielen, in Netlify `SUPABASE_SECRET_KEY` setzen, dann „Verbindung prüfen“.
+3. **Angebote der Woche: gestrichen (Entscheidung des Nutzers).** Es gibt keinen kostenlosen, offiziell erlaubten automatischen Weg: kaufDA/Marktguru bekommen die Daten per Vertrag von den Händlern; Marktguru-Schnittstelle (Schlüssel aus der Webseite) und Apify/kaufDA (umgeht Sperren) sind Grauzone – will der Nutzer nicht. Manuelles Eintragen, Schnellsuche-Links und Newsletter hat er abgelehnt. Nicht wieder anbieten, außer er fragt danach. Spalte `products.watched` bleibt ungenutzt in der Datenbank.
+4. Phase 5: `ANLEITUNG.md` für Kollegen (Link öffnen → Team-Login → „Zum Home-Bildschirm“).
 
 **Arbeitsweise:** Gearbeitet wird **nur mit Handy und Tablet** (kein PC). Anleitungen deshalb kurz, Schritt für Schritt, in kleinen Etappen, mit genauen Menünamen und Hinweis, dass Knöpfe leicht anders heißen können. Eingaben kommen per Spracheingabe – Tippfehler/Verhörer wohlwollend deuten. Keine E-Mail-Adressen oder Schlüssel ins Repo schreiben.

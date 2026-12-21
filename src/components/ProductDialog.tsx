@@ -29,7 +29,6 @@ export function ProductDialog({
   const [barcode, setBarcode] = useState('')
   const [cat, setCat] = useState<Category>('bohnen')
   const [minStock, setMinStock] = useState(1)
-  const [watched, setWatched] = useState(false)
   const [price, setPrice] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -41,7 +40,6 @@ export function ProductDialog({
     setBarcode(draft.barcode ?? '')
     setCat(draft.category ?? 'bohnen')
     setMinStock(draft.min_stock ?? 1)
-    setWatched(draft.watched ?? false)
     setPrice(draft.last_price_cents != null ? (draft.last_price_cents / 100).toFixed(2).replace('.', ',') : '')
   }, [draft])
 
@@ -59,7 +57,6 @@ export function ProductDialog({
       barcode: barcode.trim() || null,
       category: cat,
       min_stock: minStock,
-      watched,
       image_url: draft.image_url ?? null,
       last_price_cents: priceCents,
     }
@@ -122,10 +119,6 @@ export function ProductDialog({
             <Label htmlFor="p-ean">Barcode (EAN)</Label>
             <Input id="p-ean" inputMode="numeric" value={barcode} onChange={(e) => setBarcode(e.target.value)} placeholder="optional" />
           </div>
-          <label className="flex items-center gap-3 text-sm">
-            <input type="checkbox" className="size-5 accent-[var(--primary)]" checked={watched} onChange={(e) => setWatched(e.target.checked)} />
-            Auf die Merkliste für Angebote setzen
-          </label>
           <Button size="lg" onClick={save} disabled={busy}>{editing ? 'Speichern' : 'Anlegen'}</Button>
           {editing && <Button variant="ghost" onClick={hide}>Produkt ausblenden</Button>}
         </div>

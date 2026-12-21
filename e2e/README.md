@@ -31,8 +31,8 @@ node e2e/e2e.cjs /tmp/screens
 python3 e2e/make_barcode_video.py 400606708425 /tmp/barcode.y4m
 node e2e/e2e-phase3.cjs /tmp/screens /tmp/barcode.y4m
 
-# Phase 4 (Angebote, Hinweise, CSV-Export)
-psql -d kk_e2e -f e2e/seed.sql && psql -d kk_e2e -f e2e/seed-phase4.sql
+# Phase 4 (Hinweise beim Wachhalten, CSV-Export)
+psql -d kk_e2e -f e2e/seed.sql && psql -d kk_e2e -c "update jobs set last_run_at = null, last_ok_at = null, last_error = null"
 node e2e/e2e-phase4.cjs /tmp/screens
 ```
 

@@ -33,7 +33,7 @@ export async function requireAdmin(req: Request): Promise<void> {
 }
 
 /** Ergebnis eines automatischen Abrufs in der Datenbank festhalten (für Hinweise in der App). */
-export async function reportJob(db: SupabaseClient, name: 'angebote' | 'wachhalten', ok: boolean, error?: string, count?: number) {
+export async function reportJob(db: SupabaseClient, name: 'wachhalten', ok: boolean, error?: string, count?: number) {
   const res = await db.rpc('report_job', { p_name: name, p_ok: ok, p_error: error ?? null, p_count: count ?? null })
   if (res.error) throw new Error('Status konnte nicht gespeichert werden: ' + res.error.message)
 }

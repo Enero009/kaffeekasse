@@ -3,21 +3,17 @@
 Digitale Kaffeekasse der Abteilung – React + TypeScript + Vite, Tailwind, Supabase, PWA.
 Die vollständige Spezifikation steht in `CLAUDE.md`.
 
-## Stand: Phase 4 (Angebote & Extras)
+## Stand: Phase 4 (Extras)
 
 ### Phase 4
-- Angebote-Tab: nach Kategorie (Kaffeebohnen, Milch, Zucker, Tee), Händler als farbiges Text-Abzeichen, Preis, alter Preis, Grundpreis,
-  Gültigkeit klein daneben („ab Do. 24.12. – Sa. 27.12.“, „nur Sa. 27.12.“), Filter nach Markt, Links zu den Prospekten
-- „Eure Sorte im Angebot“: beobachtete Produkte aus dem Vorrat werden hervorgehoben
-- Admins können Angebote selbst eintragen und wieder löschen
-- Automatischer Abruf **einmal pro Woche (Montag)** – Quelle wird noch geklärt
-- Wachhalten der Datenbank jeden Donnerstag (Netlify Scheduled Function `netlify/functions/wachhalten.mts`)
-- Rote Hinweise für Admins, wenn ein automatischer Ablauf fehlschlägt oder nicht läuft; „Verbindung prüfen“ in den Einstellungen
-- CSV-Export: Guthaben, Buchungen, Vorrat & Einkäufe, Runden (pro Monat)
+- CSV-Export für den Monatsabschluss: Guthaben, Buchungen, Vorrat & Einkäufe, Runden
+- Wachhalten der Datenbank jeden Donnerstag (Netlify Scheduled Function `netlify/functions/wachhalten.mts`),
+  damit Supabase das kostenlose Projekt nicht nach 7 Tagen pausiert
+- Rote Hinweise für Admins, wenn das Wachhalten fehlschlägt oder nicht läuft; „Verbindung prüfen“ in den Einstellungen
+- Angebote der Woche wurden **bewusst weggelassen**: Es gibt keine offizielle, erlaubte Quelle für automatische Prospekt-Angebote
 
 Netlify braucht dafür zusätzlich die Umgebungsvariable `SUPABASE_SECRET_KEY` (geheimer Schlüssel aus Supabase → Project Settings → API Keys).
 Er wird nur in den Netlify-Funktionen auf dem Server benutzt, nie im Browser.
-
 
 ### Phase 3
 - Vorrat-Tab: Karten je Kategorie (Kaffeebohnen, Milch, Zucker, Sonstiges) mit Füllstand, ±1-Knöpfen und „Nachkaufen“ (orange) bzw. „Leer“ (rot)
@@ -111,7 +107,7 @@ Die Migration und alle Rechte-Regeln lassen sich gegen ein lokales Postgres 15+ 
 ```bash
 PGHOST=localhost PGUSER=postgres ./supabase/tests/run.sh
 ```
-85 Prüfungen, u. a.: Viewer kann nicht buchen (auch nicht per RPC), 3 Kaffee + 1 Tee = −1,80 €, Einzahlung 5 € = +3,20 €,
+79 Prüfungen, u. a.: Viewer kann nicht buchen (auch nicht per RPC), 3 Kaffee + 1 Tee = −1,80 €, Einzahlung 5 € = +3,20 €,
 Storno, Spende ≠ Guthaben, Runde bar/vom Guthaben, Gratis-Getränke während der Runde, zweite Runde am Tag abgelehnt, Preisänderung, Vorrat.
 
 Ein Browser-Test der ganzen App ohne Supabase steht in `e2e/README.md`.

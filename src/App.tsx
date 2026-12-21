@@ -7,7 +7,6 @@ import { EmployeePage } from '@/pages/EmployeePage'
 import { HistoryPage } from '@/pages/HistoryPage'
 import { ListPage } from '@/pages/ListPage'
 import { LoginPage } from '@/pages/LoginPage'
-import { OffersPage } from '@/pages/OffersPage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { StockPage } from '@/pages/StockPage'
 import { SetupMissingPage } from '@/pages/SetupMissingPage'
@@ -29,7 +28,6 @@ function AppRoutes() {
       <Route element={<Layout />}>
         <Route index element={<ListPage />} />
         <Route path="vorrat" element={<StockPage />} />
-        <Route path="angebote" element={<OffersPage />} />
         <Route path="verlauf" element={<HistoryPage />} />
         <Route path="mitarbeiter/:id" element={<EmployeePage />} />
         <Route path="einstellungen" element={isAdmin ? <SettingsPage /> : <Navigate to="/" replace />} />
