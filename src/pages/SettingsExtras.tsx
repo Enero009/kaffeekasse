@@ -47,7 +47,7 @@ export function AutomationCard() {
         <CardDescription>Läuft von selbst auf dem Server und verhindert, dass Supabase die Datenbank nach 7 Tagen ohne Nutzung pausiert. Wenn etwas nicht klappt, erscheint ein roter Hinweis.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        <JobWarnings link={false} />
+        <JobWarnings link={false} jobs={jobs.data} />
         {(jobs.data ?? []).map((j) => {
           const ok = j.last_ok_at && !j.last_error
           return (

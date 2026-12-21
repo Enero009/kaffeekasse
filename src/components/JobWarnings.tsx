@@ -7,10 +7,11 @@ import type { Job } from '@/lib/types'
 import { useQuery } from '@/lib/useQuery'
 
 /** Admins sehen hier, wenn ein automatischer Ablauf nicht funktioniert. */
-export function JobWarnings({ link = true }: { link?: boolean }) {
+export function JobWarnings({ link = true, jobs: given }: { link?: boolean; jobs?: Job[] | null }) {
   const { isAdmin } = useAuth()
-  const jobs = useQuery(() => supabase.from('jobs').select('*').returns<Job[]>(), [isAdmin])
-  const warnings = isAdmin ? jobWarnings(jobs.data) : []
+  // Ohne übergebene Daten selbst laden (Startseite); in den Einstellungen kommen sie von der Karte
+  const own = useQuery(() => (given === undefined ? supabase.from('jobs').select('*').returns<Job[]>() : Promise.resolve({ data: null, error: null })), [isAdmin])
+  const warnings = isAdmin ? jobWarnings(given === undefined ? own.data : given) : []
   if (warnings.length === 0) return null
   const body = (
     <>
