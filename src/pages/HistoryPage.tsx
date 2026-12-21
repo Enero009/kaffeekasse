@@ -3,7 +3,8 @@ import { History, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '@/auth/AuthProvider'
 import { Choice } from '@/components/AmountPicker'
-import { BookingRow } from '@/components/BookingList'
+import { BookingGroupRow, BookingRow } from '@/components/BookingList'
+import { groupBookings } from '@/lib/grouping'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -140,7 +141,15 @@ function BookingsTab() {
         <Skeleton className="h-60" />
       ) : items.length ? (
         <ul className="divide-y overflow-hidden rounded-xl border bg-card">
-          {items.map((i) => (i.kind === 'b' ? <BookingRow key={i.b.id} b={i.b} showName onChange={reload} /> : <RoundRow key={i.r.id} r={i.r} onChange={reload} />))}
+          {groupBookings(items, (i) => (i.kind === 'b' ? i.b : null)).map((g) =>
+            g.kind === 'many' ? (
+              <BookingGroupRow key={g.key} bookings={g.bookings} showName onChange={reload} />
+            ) : g.item.kind === 'b' ? (
+              <BookingRow key={g.item.b.id} b={g.item.b} showName onChange={reload} />
+            ) : (
+              <RoundRow key={g.item.r.id} r={g.item.r} onChange={reload} />
+            ),
+          )}
         </ul>
       ) : (
         <EmptyState icon={<History />} title={filter === 'ausgegeben' ? 'Noch niemand hat Kaffee ausgegeben' : 'Keine Buchungen'} />

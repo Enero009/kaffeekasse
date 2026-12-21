@@ -81,7 +81,11 @@ const balanceOf = async (p, name) => (await row(p, name).locator('span').first()
 
   // Verlauf
   await p.goto('http://localhost:5173/verlauf');
-  await p.getByText('Stefan Bauer · Kaffee').first().waitFor();
+  await p.getByText(/^12× Kaffee · /).first().waitFor();
+  check(await p.locator('li', { hasText: 'Lukas Huber' }).getByText(/^12× Kaffee · /).isVisible(), 'Verlauf: 12 gleiche Kaffees als eine Zeile');
+  await p.getByText(/^12× Kaffee · /).click();
+  check((await p.locator('ul ul li').count()) === 12, 'Verlauf: Aufklappen zeigt die 12 einzelnen');
+  await p.getByText(/^12× Kaffee · /).click();
   check(await p.getByText('Marcel Aigner gibt Kaffee aus').isVisible(), 'Verlauf: Runde steht bei den Buchungen');
   check(!(await p.getByText('Kaffee ausgegeben · ').count()), 'Verlauf: keine doppelte Runden-Buchung');
   await p.screenshot({ path: `${OUT}/05-verlauf.png` });

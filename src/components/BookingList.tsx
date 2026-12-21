@@ -1,12 +1,13 @@
 import { useState } from 'react'
-import { ListChecks, Undo2, X } from 'lucide-react'
+import { ChevronDown, ListChecks, Undo2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '@/auth/AuthProvider'
 import { Button } from '@/components/ui/button'
-import { BOOKING_LABELS, formatDateTime, occasion } from '@/lib/labels'
+import { BOOKING_LABELS, formatDateTime, formatTime, occasion } from '@/lib/labels'
 import { formatCents } from '@/lib/money'
 import { fullName } from '@/lib/names'
 import { supabase } from '@/lib/supabase'
+import { groupBookings } from '@/lib/grouping'
 import type { Booking } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -62,12 +63,13 @@ export function BookingRow({
       )}
       <span className="text-xl" aria-hidden>{l.emoji}</span>
       <div className={cn('min-w-0 flex-1', reversed && 'line-through')}>
+        {/* Mit Namen: oben der Name, darunter was und wann – so wird nichts abgeschnitten */}
         <div className="truncate text-sm font-medium">
-          {showName && b.employees && <>{fullName(b.employees)} · </>}
-          {title}
-          {b.round_id && (b.type === 'kaffee' || b.type === 'tee') && <span className="ml-1 text-gold">(Runde)</span>}
+          {showName && b.employees ? fullName(b.employees) : title}
+          {!showName && b.round_id && (b.type === 'kaffee' || b.type === 'tee') && <span className="ml-1 text-gold">(Runde)</span>}
         </div>
         <div className="truncate text-xs text-muted-foreground">
+          {showName && b.employees && <>{title} · </>}
           {formatDateTime(b.created_at)}
           {b.note && ` · ${b.note}`}
         </div>
@@ -81,6 +83,62 @@ export function BookingRow({
         </Button>
       )}
       {reversed && <span className="shrink-0 text-xs font-medium text-muted-foreground">storniert</span>}
+    </li>
+  )
+}
+
+/** Zusammengefasste Zeile „5× Kaffee“, antippen klappt die einzelnen Buchungen auf. */
+export function BookingGroupRow({ bookings, showName = false, onChange }: { bookings: Booking[]; showName?: boolean; onChange: () => void }) {
+  const { isAdmin } = useAuth()
+  const [open, setOpen] = useState(false)
+  const b = bookings[0]
+  const l = BOOKING_LABELS[b.type]
+  const reversed = b.reversed_at !== null
+  const count = bookings.reduce((s, x) => s + x.quantity, 0)
+  const sum = bookings.reduce((s, x) => s + x.amount_cents, 0)
+  const newest = bookings[0].created_at
+  const oldest = bookings[bookings.length - 1].created_at
+  const time = formatTime(oldest) === formatTime(newest) ? formatDateTime(newest) : `${formatDateTime(oldest)}–${formatTime(newest)}`
+
+  async function reverseAll(e: React.MouseEvent) {
+    e.stopPropagation()
+    if (!window.confirm(`Alle ${count}× ${l.label} über zusammen ${formatCents(sum)} stornieren?`)) return
+    const { error } = await supabase.from('bookings').update({ reversed_at: new Date().toISOString() }).in('id', bookings.map((x) => x.id)).is('reversed_at', null)
+    if (error) return toast.error('Storno fehlgeschlagen: ' + error.message)
+    toast.success(`${bookings.length} Buchungen storniert`)
+    onChange()
+  }
+
+  return (
+    <li>
+      <div className={cn('flex cursor-pointer items-center gap-3 px-3 py-2.5', reversed && 'opacity-55')} onClick={() => setOpen((o) => !o)}>
+        <span className="text-xl" aria-hidden>{l.emoji}</span>
+        <div className={cn('min-w-0 flex-1', reversed && 'line-through')}>
+          <div className="truncate text-sm font-medium">
+            {showName && b.employees ? fullName(b.employees) : `${count}× ${l.label}`}
+            {!showName && b.round_id && <span className="ml-1 text-gold">(Runde)</span>}
+          </div>
+          <div className="truncate text-xs text-muted-foreground">
+            {showName && b.employees && <>{count}× {l.label} · </>}
+            {time}
+          </div>
+        </div>
+        <span className={cn('tabular shrink-0 text-sm font-semibold', sum < 0 && 'text-destructive', reversed && 'line-through')}>{formatCents(sum)}</span>
+        <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} aria-label={open ? 'Zuklappen' : 'Aufklappen'} />
+        {isAdmin && !reversed && (
+          <Button variant="ghost" size="icon" className="size-9 shrink-0" onClick={reverseAll} aria-label="Alle stornieren">
+            <Undo2 />
+          </Button>
+        )}
+        {reversed && <span className="shrink-0 text-xs font-medium text-muted-foreground">storniert</span>}
+      </div>
+      {open && (
+        <ul className="divide-y border-t bg-muted/40 pl-6">
+          {bookings.map((x) => (
+            <BookingRow key={x.id} b={x} onChange={onChange} />
+          ))}
+        </ul>
+      )}
     </li>
   )
 }
@@ -139,16 +197,15 @@ export function BookingList({ bookings, showName = false, onChange }: { bookings
           </Button>
         ))}
       <ul className="divide-y rounded-xl border bg-card">
-        {bookings.map((b) => (
-          <BookingRow
-            key={b.id}
-            b={b}
-            showName={showName}
-            onChange={onChange}
-            selected={picked.has(b.id)}
-            onSelect={selecting ? () => toggle(b.id) : undefined}
-          />
-        ))}
+        {selecting
+          ? bookings.map((b) => <BookingRow key={b.id} b={b} showName={showName} onChange={onChange} selected={picked.has(b.id)} onSelect={() => toggle(b.id)} />)
+          : groupBookings(bookings, (b) => b).map((g) =>
+              g.kind === 'many' ? (
+                <BookingGroupRow key={g.key} bookings={g.bookings} showName={showName} onChange={onChange} />
+              ) : (
+                <BookingRow key={g.item.id} b={g.item} showName={showName} onChange={onChange} />
+              ),
+            )}
       </ul>
     </div>
   )

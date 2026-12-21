@@ -21,6 +21,9 @@ export const BOOKING_LABELS: Record<BookingType, { label: string; emoji: string 
 const dt = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 const d = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })
 export const formatDateTime = (iso: string) => dt.format(new Date(iso))
+const tm = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' })
+/** "14:35" */
+export const formatTime = (iso: string) => tm.format(new Date(iso))
 const short = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit' })
 /** "2026-12-21T…" → "21.12." */
 export const formatShortDate = (iso: string) => short.format(new Date(iso))
