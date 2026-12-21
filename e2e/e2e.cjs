@@ -82,8 +82,10 @@ const balanceOf = async (p, name) => (await row(p, name).locator('span').first()
   // Verlauf
   await p.goto('http://localhost:5173/verlauf');
   await p.getByText('Stefan Bauer · Kaffee').first().waitFor();
+  check(await p.getByText('Marcel Aigner gibt Kaffee aus').isVisible(), 'Verlauf: Runde steht bei den Buchungen');
+  check(!(await p.getByText('Kaffee ausgegeben · ').count()), 'Verlauf: keine doppelte Runden-Buchung');
   await p.screenshot({ path: `${OUT}/05-verlauf.png` });
-  await p.getByRole('button', { name: 'Spenden & Runden' }).click();
+  await p.getByRole('button', { name: '🎉 Besonderes' }).click();
   await p.getByText('Marcel hat Kaffee ausgegeben').waitFor();
   await p.screenshot({ path: `${OUT}/06-spenden.png` });
 
