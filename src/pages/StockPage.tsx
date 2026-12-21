@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Loader2, Minus, Package, Plus, ScanBarcode, Undo2 } from 'lucide-react'
+import { Clock, Loader2, Minus, Package, Plus, ScanBarcode, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { AdminOnly, useAuth } from '@/auth/AuthProvider'
 import { ProductDialog, type ProductDraft } from '@/components/ProductDialog'
@@ -39,6 +39,12 @@ export function StockPage() {
     [products.data],
   )
   const low = (products.data ?? []).filter((p) => stockStatus(p) !== 'ok')
+  // Letzte Änderung am Vorrat: neueste Lagerbuchung oder neuestes Storno
+  const lastChange = useMemo(() => {
+    let last = ''
+    for (const m of movements.data ?? []) for (const t of [m.created_at, m.reversed_at]) if (t && t > last) last = t
+    return last || null
+  }, [movements.data])
 
   async function onCode(code: string) {
     setScanOpen(false)
@@ -98,6 +104,12 @@ export function StockPage() {
           </Button>
         </AdminOnly>
       </div>
+
+      {lastChange && (
+        <p className="-mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Clock className="size-3.5" /> Zuletzt bearbeitet: {formatDateTime(lastChange)} Uhr
+        </p>
+      )}
 
       {low.length > 0 && (
         <div className="rounded-xl border border-orange-400/50 bg-orange-100 px-4 py-3 text-sm text-orange-900 dark:bg-orange-950/40 dark:text-orange-200">
