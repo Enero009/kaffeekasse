@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Flashlight, FlashlightOff } from 'lucide-react'
 import { BarcodeDetector as PonyfillDetector, setZXingModuleOverrides } from 'barcode-detector/ponyfill'
 // Die Erkennungs-Datei (WASM) wird mit der App ausgeliefert statt von einem fremden Server geladen.
 import zxingWasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url'
@@ -40,6 +41,10 @@ export default function Scanner({ onDetected }: { onDetected: (code: string) => 
   const videoRef = useRef<HTMLVideoElement>(null)
   const [error, setError] = useState<string | null>(null)
   const [ready, setReady] = useState(false)
+  // Taschenlampe: nur wenn Handy und Browser sie anbieten (Android/Chrome meist ja, iPhone oft nicht)
+  const trackRef = useRef<MediaStreamTrack | null>(null)
+  const [torchAvailable, setTorchAvailable] = useState(false)
+  const [torchOn, setTorchOn] = useState(false)
   const onDetectedRef = useRef(onDetected)
   useEffect(() => {
     onDetectedRef.current = onDetected
@@ -60,6 +65,14 @@ export default function Scanner({ onDetected }: { onDetected: (code: string) => 
         const video = videoRef.current!
         video.srcObject = stream
         await video.play()
+        const track = stream.getVideoTracks()[0]
+        trackRef.current = track ?? null
+        try {
+          const caps = track?.getCapabilities?.() as { torch?: boolean } | undefined
+          if (caps?.torch) setTorchAvailable(true)
+        } catch {
+          /* keine Taschenlampe */
+        }
         const detector = await createDetector()
         if (stopped) return
         setReady(true)
@@ -96,6 +109,18 @@ export default function Scanner({ onDetected }: { onDetected: (code: string) => 
     }
   }, [])
 
+  async function toggleTorch() {
+    const track = trackRef.current
+    if (!track) return
+    const next = !torchOn
+    try {
+      await track.applyConstraints({ advanced: [{ torch: next } as MediaTrackConstraintSet] })
+      setTorchOn(next)
+    } catch {
+      setTorchAvailable(false)
+    }
+  }
+
   if (error) return <div className="rounded-xl bg-negative-bg p-4 text-sm text-destructive">{error}</div>
 
   return (
@@ -103,6 +128,17 @@ export default function Scanner({ onDetected }: { onDetected: (code: string) => 
       <video ref={videoRef} className="size-full object-cover" playsInline muted autoPlay />
       {/* Zielrahmen */}
       <div className="pointer-events-none absolute inset-x-[12%] top-1/2 h-1/3 -translate-y-1/2 rounded-lg border-2 border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
+      {torchAvailable && (
+        <button
+          type="button"
+          onClick={toggleTorch}
+          aria-label={torchOn ? 'Licht aus' : 'Licht an'}
+          aria-pressed={torchOn}
+          className={`absolute right-2 top-2 flex size-12 items-center justify-center rounded-full ${torchOn ? 'bg-yellow-300 text-black' : 'bg-black/60 text-white'}`}
+        >
+          {torchOn ? <FlashlightOff className="size-6" /> : <Flashlight className="size-6" />}
+        </button>
+      )}
       <div className="absolute inset-x-0 bottom-2 text-center text-xs text-white/90">
         {ready ? 'Barcode in den Rahmen halten' : 'Kamera startet …'}
       </div>

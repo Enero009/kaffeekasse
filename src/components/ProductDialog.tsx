@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { parseEuroToCents } from '@/lib/money'
 import { CATEGORIES, stockErrorText } from '@/lib/stock'
 import { supabase } from '@/lib/supabase'
 import type { Category, Product } from '@/lib/types'
@@ -29,6 +30,7 @@ export function ProductDialog({
   const [cat, setCat] = useState<Category>('bohnen')
   const [minStock, setMinStock] = useState(1)
   const [watched, setWatched] = useState(false)
+  const [price, setPrice] = useState('')
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -40,6 +42,7 @@ export function ProductDialog({
     setCat(draft.category ?? 'bohnen')
     setMinStock(draft.min_stock ?? 1)
     setWatched(draft.watched ?? false)
+    setPrice(draft.last_price_cents != null ? (draft.last_price_cents / 100).toFixed(2).replace('.', ',') : '')
   }, [draft])
 
   const editing = Boolean(draft?.id)
@@ -47,6 +50,8 @@ export function ProductDialog({
   async function save() {
     if (!draft) return
     if (!name.trim()) return toast.error('Bitte einen Namen eingeben.')
+    const priceCents = price.trim() ? parseEuroToCents(price) : null
+    if (price.trim() && (priceCents === null || priceCents < 0)) return toast.error('Preis ist kein gültiger Betrag.')
     const values = {
       name: name.trim(),
       brand: brand.trim() || null,
@@ -56,6 +61,7 @@ export function ProductDialog({
       min_stock: minStock,
       watched,
       image_url: draft.image_url ?? null,
+      last_price_cents: priceCents,
     }
     setBusy(true)
     const res = editing
@@ -96,6 +102,10 @@ export function ProductDialog({
               <Label htmlFor="p-size">Größe</Label>
               <Input id="p-size" value={size} onChange={(e) => setSize(e.target.value)} placeholder="1 kg" />
             </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="p-price">Preis pro Packung (€)</Label>
+            <Input id="p-price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="optional, z. B. 12,99" />
           </div>
           <div className="flex flex-col gap-2">
             <Label>Kategorie</Label>

@@ -46,7 +46,9 @@ const cash = async (p) => {
 
   // 1. Unbekanntes Produkt scannen
   await p.getByRole('button', { name: 'Scannen' }).click();
-  await p.waitForTimeout(1500);
+  await p.waitForTimeout(300);
+  check(await p.evaluate(() => document.activeElement?.tagName !== 'INPUT'), 'Scannen öffnet keine Tastatur (kein Feld fokussiert)');
+  await p.waitForTimeout(1200);
   await p.screenshot({ path: `${OUT}/p3-02-kamera.png` });
   await p.getByText('Neues Produkt').waitFor({ timeout: 20000 });
   check(true, 'Barcode aus Kamerabild erkannt (WASM-Erkennung)');
@@ -56,18 +58,25 @@ const cash = async (p) => {
   await p.screenshot({ path: `${OUT}/p3-03-neu.png` });
   await p.getByRole('button', { name: 'Anlegen' }).click();
 
-  // 2. Direkt Einkauf: 2 Packungen für 25,98 €
+  // 2. Direkt Einkauf: 2 Packungen zu je 12,99 € aus der Kasse
   await p.getByRole('button', { name: 'mehr' }).click();
-  await p.getByLabel('Bezahlt aus der Kasse (€, optional)').fill('25,98');
+  await p.getByLabel('Preis pro Packung (€)').fill('12,99');
+  check(await p.getByText('25,98 €').isVisible(), 'Gesamtpreis 2 × 12,99 € = 25,98 € berechnet');
   await p.screenshot({ path: `${OUT}/p3-04-einkauf.png` });
   await p.getByRole('button', { name: '+2 einbuchen' }).click();
   await p.getByText('2 Packungen').waitFor();
   check(true, 'Einkauf +2 → Bestand 2');
+  check(await p.getByText('12,99 €/Packung').isVisible(), 'Preis pro Packung auf der Karte');
 
   // 3. Gleiches Produkt nochmal scannen → bekannt → Aufgebraucht
   await p.getByRole('button', { name: 'Scannen' }).click();
   await p.getByRole('button', { name: 'Aufgebraucht' }).waitFor({ timeout: 20000 });
   check(true, 'Bekannte EAN → Auswahl Eingekauft/Aufgebraucht');
+  await p.getByRole('button', { name: 'Eingekauft' }).click();
+  check((await p.getByLabel('Preis pro Packung (€)').inputValue()) === '12,99', 'Gemerkter Preis wird vorgeschlagen');
+  await p.getByRole('button', { name: 'Schließen' }).click();
+  await p.getByRole('button', { name: 'Scannen' }).click();
+  await p.getByRole('button', { name: 'Aufgebraucht' }).waitFor({ timeout: 20000 });
   await p.getByRole('button', { name: 'Aufgebraucht' }).click();
   await p.getByText('1 Packung', { exact: true }).waitFor();
   check(true, 'Aufgebraucht → Bestand 1');
@@ -89,9 +98,12 @@ const cash = async (p) => {
   await p.getByLabel('Name').fill('Vollmilch 1,5 %');
   await p.getByRole('button', { name: '🥛 Milch' }).click();
   await p.getByRole('button', { name: 'Anlegen' }).click();
+  await p.getByLabel('Preis pro Packung (€)').fill('1,19');
+  await p.getByRole('button', { name: 'Privat' }).click();
   await p.getByRole('button', { name: '+1 einbuchen' }).click();
   await p.getByText('🥛 Milch').waitFor();
-  check(true, 'Produkt ohne Barcode angelegt und eingebucht');
+  await p.getByText('1,19 €/Packung').waitFor();
+  check(true, 'Produkt ohne Barcode angelegt, privat bezahlt, Preis gemerkt');
 
   // 6. Kassenstand und Startseiten-Hinweis
   await p.goto('http://localhost:5173/');

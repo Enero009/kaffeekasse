@@ -7,9 +7,10 @@ Die vollständige Spezifikation steht in `CLAUDE.md`.
 
 ### Phase 3
 - Vorrat-Tab: Karten je Kategorie (Kaffeebohnen, Milch, Zucker, Sonstiges) mit Füllstand, ±1-Knöpfen und „Nachkaufen“ (orange) bzw. „Leer“ (rot)
-- Barcode-Scanner mit der Handykamera (eingebaute Erkennung auf Android, mitgelieferte WASM-Erkennung auf iPhone – ohne fremde Server)
+- Barcode-Scanner mit der Handykamera (eingebaute Erkennung auf Android, mitgelieferte WASM-Erkennung auf iPhone – ohne fremde Server), Taschenlampen-Knopf, wenn Handy/Browser ihn anbieten
 - Unbekannte Barcodes: Name, Marke, Größe, Bild und Kategorie automatisch von Open Food Facts
-- Einkauf mit Anzahl und Preis (wird vom Kassenstand abgezogen), „Aufgebraucht“ −1
+- Einkauf mit Anzahl und **Preis pro Packung** (Gesamtbetrag wird berechnet), „Aus der Kasse“ (vom Kassenstand abgezogen) oder „Privat“; der Preis wird am Produkt gemerkt und beim nächsten Einkauf vorgeschlagen; „Aufgebraucht“ −1
+- Dialoge öffnen ohne Tastatur (kein automatischer Fokus auf Eingabefelder)
 - Lagerbuchungen stornierbar (Bestand und Kasse werden zurückgerechnet), Bestand kann nie negativ werden
 - Startseite: Hinweis „Nachkaufen: …“, wenn etwas unter den Mindestbestand fällt
 
@@ -96,7 +97,7 @@ Die Migration und alle Rechte-Regeln lassen sich gegen ein lokales Postgres 15+ 
 ```bash
 PGHOST=localhost PGUSER=postgres ./supabase/tests/run.sh
 ```
-64 Prüfungen, u. a.: Viewer kann nicht buchen (auch nicht per RPC), 3 Kaffee + 1 Tee = −1,80 €, Einzahlung 5 € = +3,20 €,
+71 Prüfungen, u. a.: Viewer kann nicht buchen (auch nicht per RPC), 3 Kaffee + 1 Tee = −1,80 €, Einzahlung 5 € = +3,20 €,
 Storno, Spende ≠ Guthaben, Runde bar/vom Guthaben, Gratis-Getränke während der Runde, zweite Runde am Tag abgelehnt, Preisänderung, Vorrat.
 
 Ein Browser-Test der ganzen App ohne Supabase steht in `e2e/README.md`.

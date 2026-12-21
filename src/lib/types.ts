@@ -82,6 +82,7 @@ export type Product = {
   min_stock: number
   watched: boolean
   active: boolean
+  last_price_cents: number | null
 }
 
 export type StockMovement = {

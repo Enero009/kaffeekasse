@@ -331,9 +331,9 @@ Alle drei Wege sind **inoffiziell** und können sich jederzeit ändern. Deshalb 
 
 ---
 
-## 15. Aktueller Stand (Stand 20.12.2026, abends)
+## 15. Aktueller Stand (Stand 21.12.2026)
 
-**Fertig und auf GitHub (`main`):** Phase 1 (Grundgerüst, Login, Rollen, RLS), Phase 2 (Strichliste, Schnellbuchung, Einzahlung/Spende/Korrektur/Übertrag, Storno, Verlauf, „Kaffee ausgeben“, CSV-Import, Preise) und Phase 3 (Vorrat mit Füllstand, ±1, Barcode-Scanner, Open Food Facts, Einkauf mit Preis, Storno von Lagerbuchungen, Nachkaufen-Hinweis).
+**Fertig und auf GitHub (`main`):** Phase 1 (Grundgerüst, Login, Rollen, RLS), Phase 2 (Strichliste, Schnellbuchung, Einzahlung/Spende/Korrektur/Übertrag, Storno, Verlauf, „Kaffee ausgeben“, CSV-Import, Preise) und Phase 3 (Vorrat mit Füllstand, ±1, Barcode-Scanner, Open Food Facts, Einkauf mit Preis, Storno von Lagerbuchungen, Nachkaufen-Hinweis). Nachbesserungen nach dem ersten Handy-Test: keine Tastatur beim Öffnen von Dialogen, Taschenlampen-Knopf im Scanner, Preis pro Packung (gemerkt, Gesamtbetrag berechnet, „Aus der Kasse“ oder „Privat“).
 
 Testdaten wurden gelöscht, die echte Namensliste und der echte Anfangsbestand sind eingetragen – **ab jetzt nie wieder `truncate`!**
 
@@ -347,12 +347,13 @@ Testdaten wurden gelöscht, die echte Namensliste und der echte Anfangsbestand s
 2. `20261220010000_phase2.sql` – eingespielt
 3. `20261220020000_grants.sql` – eingespielt (behebt „permission denied for table bookings“: neue Supabase-Projekte vergeben Tabellenrechte nicht mehr automatisch)
 4. `20261220030000_round_no_tally.sql` – eingespielt (neue Runden-Regel, siehe 14.7)
-5. `20261221000000_phase3_stock.sql` – **muss noch eingespielt werden** (Vorrat: Storno, Bestand ≥ 0)
+5. `20261221000000_phase3_stock.sql` – eingespielt (Vorrat: Storno, Bestand ≥ 0)
+6. `20261221010000_product_price.sql` – **muss noch eingespielt werden** (Preis pro Packung am Produkt merken)
 
 Neue Migrationen immer als neue Datei mit späterem Zeitstempel anlegen, nie alte ändern. Tabellenrechte (`grant …`) immer ausdrücklich mitschreiben. Tests: `supabase/tests/run.sh` (Stub ist so streng wie Supabase), Browser-Test: `e2e/README.md`.
 
 **Nächste Schritte:**
-1. Migration 5 einspielen, Phase 3 am Handy testen (Scannen auf iPhone und Android).
+1. Migration 6 einspielen, Phase 3 am Handy weiter testen (Scannen auf iPhone und Android, Taschenlampe, Preis pro Packung). Safari im normalen Modus zeigte noch eine alte zwischengespeicherte Version – bis das geklärt ist, wird im privaten Tab getestet.
 2. Phase 4: Angebote & Extras (CSV-Export, Keep-alive gegen Supabase-Pause). Vorher klären: Apify/kaufDA ja oder nein.
 
 **Arbeitsweise:** Gearbeitet wird **nur mit Handy und Tablet** (kein PC). Anleitungen deshalb kurz, Schritt für Schritt, in kleinen Etappen, mit genauen Menünamen und Hinweis, dass Knöpfe leicht anders heißen können. Eingaben kommen per Spracheingabe – Tippfehler/Verhörer wohlwollend deuten. Keine E-Mail-Adressen oder Schlüssel ins Repo schreiben.

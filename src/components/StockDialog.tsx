@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { PackageMinus, PackagePlus, Pencil } from 'lucide-react'
 import { toast } from 'sonner'
+import { Choice } from '@/components/AmountPicker'
 import { Stepper } from '@/components/ProductDialog'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -27,13 +28,21 @@ export function StockDialog({
 }) {
   const [mode, setMode] = useState<'wahl' | 'einkauf'>(startWithPurchase ? 'einkauf' : 'wahl')
   const [qty, setQty] = useState(1)
-  const [price, setPrice] = useState('')
+  // Preis pro Packung: vorausgefüllt mit dem zuletzt bezahlten Preis
+  const [price, setPrice] = useState<string | null>(null)
+  const [payer, setPayer] = useState<'kasse' | 'privat'>('kasse')
   const [busy, setBusy] = useState(false)
+
+  const priceText = price ?? (product?.last_price_cents != null ? (product.last_price_cents / 100).toFixed(2).replace('.', ',') : '')
+  const unitCents = priceText.trim() ? parseEuroToCents(priceText) : null
+  const priceInvalid = priceText.trim() !== '' && (unitCents === null || unitCents < 0)
+  const totalCents = unitCents !== null && !priceInvalid ? unitCents * qty : null
 
   function close() {
     setMode('wahl')
     setQty(1)
-    setPrice('')
+    setPrice(null)
+    setPayer('kasse')
     onClose()
   }
 
@@ -53,12 +62,13 @@ export function StockDialog({
   }
 
   async function purchase() {
-    let cents: number | null = null
-    if (price.trim()) {
-      cents = parseEuroToCents(price)
-      if (cents === null || cents < 0) return toast.error('Preis ist kein gültiger Betrag.')
+    if (!product) return
+    if (priceInvalid) return toast.error('Preis ist kein gültiger Betrag.')
+    if (payer === 'privat' && unitCents !== null && unitCents !== product.last_price_cents) {
+      // Privat bezahlt: nichts von der Kasse abziehen, aber den Preis trotzdem merken
+      await supabase.from('products').update({ last_price_cents: unitCents }).eq('id', product.id)
     }
-    await move(qty, 'einkauf', cents)
+    await move(qty, 'einkauf', payer === 'kasse' ? totalCents : null)
   }
 
   // Beim Öffnen mit startWithPurchase direkt Einkauf zeigen
@@ -101,10 +111,44 @@ export function StockDialog({
                   <Stepper value={qty} onChange={setQty} />
                 </div>
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor="price">Bezahlt aus der Kasse (€, optional)</Label>
-                  <Input id="price" inputMode="decimal" placeholder="z. B. 12,99 – Gesamtbetrag" value={price} onChange={(e) => setPrice(e.target.value)} />
-                  <p className="text-xs text-muted-foreground">Wird vom Kassenstand abgezogen. Leer lassen, wenn jemand privat bezahlt hat.</p>
+                  <Label htmlFor="price">Preis pro Packung (€)</Label>
+                  <Input
+                    id="price"
+                    inputMode="decimal"
+                    placeholder="z. B. 12,99"
+                    value={priceText}
+                    onChange={(e) => setPrice(e.target.value)}
+                    aria-invalid={priceInvalid || undefined}
+                  />
+                  {product.last_price_cents != null && price === null && (
+                    <p className="text-xs text-muted-foreground">Zuletzt bezahlter Preis – bei Bedarf ändern.</p>
+                  )}
                 </div>
+                <div className="flex flex-col gap-2">
+                  <Label>Bezahlt</Label>
+                  <Choice
+                    value={payer}
+                    onChange={setPayer}
+                    cols={2}
+                    options={[
+                      { value: 'kasse', label: 'Aus der Kasse' },
+                      { value: 'privat', label: 'Privat' },
+                    ]}
+                  />
+                </div>
+                <div className="flex items-baseline justify-between rounded-xl bg-muted px-4 py-3">
+                  <span className="text-sm text-muted-foreground">
+                    {totalCents !== null ? `${qty} × ${formatCents(unitCents!, { sign: false })}` : 'Gesamt'}
+                  </span>
+                  <span className="tabular text-lg font-semibold">{totalCents !== null ? formatCents(totalCents, { sign: false }) : '–'}</span>
+                </div>
+                <p className="-mt-2 text-xs text-muted-foreground">
+                  {payer === 'kasse'
+                    ? totalCents
+                      ? 'Dieser Betrag wird vom Kassenstand abgezogen.'
+                      : 'Ohne Preis wird nichts von der Kasse abgezogen.'
+                    : 'Privat bezahlt – der Kassenstand bleibt gleich.'}
+                </p>
                 <Button size="lg" onClick={purchase} disabled={busy}>+{qty} einbuchen</Button>
               </div>
             )}

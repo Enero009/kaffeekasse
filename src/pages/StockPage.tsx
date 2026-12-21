@@ -221,7 +221,11 @@ function ProductCard({ p, admin, onOpen, onQuick }: { p: Product; admin: boolean
         )}
         <div className="min-w-0 flex-1">
           <div className="font-medium leading-tight">{p.name}</div>
-          <div className="truncate text-xs text-muted-foreground">{[p.brand, p.package_size].filter(Boolean).join(' · ')}</div>
+          <div className="truncate text-xs text-muted-foreground">
+            {[p.brand, p.package_size, p.last_price_cents != null ? `${formatCents(p.last_price_cents, { sign: false })}/Packung` : null]
+              .filter(Boolean)
+              .join(' · ')}
+          </div>
           <div className="mt-1 text-sm">
             <span className="tabular font-semibold">{packs(p.stock)}</span>
             {status === 'leer' && <span className="ml-2 font-medium text-destructive">Leer – nachkaufen!</span>}
