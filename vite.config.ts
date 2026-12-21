@@ -12,9 +12,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'robots.txt'],
       manifest: {
-        name: 'Kaffeekasse',
+        name: 'Kaffeekasse VAM2',
         short_name: 'Kaffeekasse',
-        description: 'Digitale Kaffeekasse der Abteilung',
+        description: 'Digitale Kaffeekasse der Abteilung VAM2',
         lang: 'de',
         theme_color: '#3b2418',
         background_color: '#f6efe6',
