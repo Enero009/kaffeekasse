@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Clock, Coffee, PartyPopper, Plus, Search, Users, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
@@ -93,6 +93,20 @@ export function ListPage() {
     void lastUpdate.reload()
   }
 
+  // Schnell hintereinander gebuchte Striche (gleiche Person, gleiches Getränk) lassen sich auf einmal zurücknehmen
+  const batches = useRef(new Map<string, { ids: string[]; timer: number }>())
+
+  async function undoBatch(key: string) {
+    const batch = batches.current.get(key)
+    if (!batch) return
+    batches.current.delete(key)
+    window.clearTimeout(batch.timer)
+    const { error } = await supabase.from('bookings').update({ reversed_at: new Date().toISOString() }).in('id', batch.ids).is('reversed_at', null)
+    if (error) toast.error('Rückgängig fehlgeschlagen: ' + error.message)
+    else toast.success(batch.ids.length > 1 ? `${batch.ids.length} Buchungen storniert` : 'Buchung storniert')
+    reloadMoney()
+  }
+
   async function book(e: EmployeeBalance, item: 'kaffee' | 'tee') {
     // An einem Runden-Tag macht niemand Striche. Wer trotzdem bucht, zahlt normal.
     if (round.data) {
@@ -106,18 +120,19 @@ export function ListPage() {
     if (error || !data) return toast.error('Buchung fehlgeschlagen: ' + (error?.message ?? 'unbekannt'))
     if ('vibrate' in navigator) navigator.vibrate(30)
     reloadMoney()
+    const key = `${e.employee_id}-${item}`
+    const batch = batches.current.get(key) ?? { ids: [], timer: 0 }
+    batch.ids.push(data.id)
+    window.clearTimeout(batch.timer)
+    // Solange die Meldung zu sehen ist, zählen weitere Striche zur selben Gruppe
+    batch.timer = window.setTimeout(() => batches.current.delete(key), 8000)
+    batches.current.set(key, batch)
+    const n = batch.ids.length
     const what = item === 'kaffee' ? '☕ Kaffee' : '🍵 Tee'
-    toast(`${what} für ${e.first_name} gebucht`, {
-      duration: 5000,
-      action: {
-        label: 'Rückgängig',
-        onClick: async () => {
-          const { error } = await supabase.from('bookings').update({ reversed_at: new Date().toISOString() }).eq('id', data.id)
-          if (error) toast.error('Rückgängig fehlgeschlagen: ' + error.message)
-          else toast.success('Buchung storniert')
-          reloadMoney()
-        },
-      },
+    toast(`${n > 1 ? `${n}× ` : ''}${what} für ${e.first_name} gebucht`, {
+      id: `book-${key}`,
+      duration: 8000,
+      action: { label: n > 1 ? 'Alle rückgängig' : 'Rückgängig', onClick: () => void undoBatch(key) },
     })
   }
 

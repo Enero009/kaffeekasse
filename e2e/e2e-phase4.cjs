@@ -57,8 +57,38 @@ async function page(browser, sub) {
   check(csv.includes('Datum;Uhrzeit;Name;Art;Anzahl;Betrag (€);Notiz;Storniert') && csv.includes(';Kaffee;1;-0,50;'), 'CSV Buchungen mit Kaffee −0,50');
   await p.screenshot({ path: `${OUT}/p4-04-einstellungen.png`, fullPage: true });
 
+  // 3a. Mehrfach-Rückgängig: 3× Kaffee schnell hintereinander → „Alle rückgängig“
+  await p.goto('http://localhost:5173/');
+  await p.getByText('Josef Wimmer').waitFor();
+  const jRow = () => p.locator('li', { hasText: 'Josef Wimmer' }).first();
+  await p.waitForTimeout(500);
+  const jBefore = (await jRow().innerText()).split('\n')[0].trim();
+  for (let i = 0; i < 3; i++) { await p.getByRole('button', { name: 'Kaffee für Josef' }).click(); await p.waitForTimeout(400); }
+  await p.getByText('3× ☕ Kaffee für Josef gebucht').waitFor();
+  check(true, 'Gesammelte Meldung „3× Kaffee für Josef gebucht“');
+  await p.screenshot({ path: `${OUT}/p4-07-sammel.png` });
+  await p.getByRole('button', { name: 'Alle rückgängig' }).click();
+  await p.getByText('3 Buchungen storniert').waitFor();
+  await p.waitForTimeout(800);
+  const jAfter = (await jRow().innerText()).split('\n')[0].trim();
+  check(jBefore === jAfter, `„Alle rückgängig“ stellt Guthaben wieder her (${jBefore} → ${jAfter})`);
+
+  // 3a2. Mitarbeiter-Seite: mehrere Buchungen auf einmal stornieren
+  for (let i = 0; i < 2; i++) { await p.getByRole('button', { name: 'Kaffee für Josef' }).click(); await p.waitForTimeout(400); }
+  await p.getByRole('link', { name: 'Josef Wimmer' }).click();
+  await p.getByRole('button', { name: 'Mehrere stornieren' }).click();
+  const open2 = p.locator('li').filter({ hasNotText: 'storniert' }).filter({ hasText: 'Kaffee' });
+  await open2.nth(0).click(); await open2.nth(1).click();
+  await p.getByText('2 ausgewählt').waitFor();
+  await p.screenshot({ path: `${OUT}/p4-08-mehrere.png` });
+  p.once('dialog', (d) => d.accept());
+  await p.getByRole('button', { name: 'Stornieren', exact: true }).click();
+  await p.getByText('2 Buchungen storniert').waitFor();
+  await p.waitForTimeout(500);
+  check((await p.locator('.text-3xl').innerText()).trim() === jBefore, `Mehrere stornieren: Guthaben wieder ${jBefore}`);
+
   // 3b. Neue Liste beginnen → Striche auf 0, Guthaben bleiben
-  sql("update bookings set created_at = created_at - interval '7 days'"); // Testdaten vor heute legen
+  sql("update bookings set created_at = created_at - interval '7 days' where reversed_at is null"); // Testdaten vor heute legen
   await p.goto('http://localhost:5173/');
   await p.getByText(/^Kaffees seit /).waitFor();
   await p.waitForTimeout(500);
