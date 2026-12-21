@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Coffee, Mail } from 'lucide-react'
+import { Coffee, Mail, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { Button } from '@/components/ui/button'
@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label'
 /** Häufige Supabase-Fehler verständlich auf Deutsch; der Originaltext steht klein darunter. */
 function loginErrorText(msg: string): string {
   const m = msg.toLowerCase()
-  if (m.includes('invalid login credentials')) return 'E-Mail oder Passwort falsch.'
+  if (m.includes('invalid login credentials')) return 'Passwort (oder E-Mail) falsch.'
   if (m.includes('email not confirmed')) return 'Konto noch nicht bestätigt (in Supabase „Auto Confirm“ vergessen?).'
   if (m.includes('email logins are disabled') || m.includes('provider is not enabled'))
     return 'Anmeldung per E-Mail ist in Supabase ausgeschaltet.'
@@ -20,7 +20,12 @@ function loginErrorText(msg: string): string {
   return 'Anmeldung fehlgeschlagen.'
 }
 
+/** E-Mail des gemeinsamen Team-Kontos (Netlify-Variable). Dann muss das Team nur das Passwort eingeben. */
+const TEAM_EMAIL = (import.meta.env.VITE_TEAM_EMAIL as string | undefined)?.trim() || ''
+
 export function LoginPage() {
+  // Ohne Team-E-Mail gibt es nur die normale Anmeldung mit E-Mail + Passwort
+  const [adminMode, setAdminMode] = useState(!TEAM_EMAIL)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -28,7 +33,7 @@ export function LoginPage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+    const { error } = await supabase.auth.signInWithPassword({ email: adminMode ? email.trim() : TEAM_EMAIL, password })
     setBusy(false)
     if (error) toast.error(loginErrorText(error.message), { description: error.message, duration: 10000 })
   }
@@ -56,22 +61,40 @@ export function LoginPage() {
           <CardTitle className="text-2xl">
             Kaffeekasse <span className="text-primary">VAM2</span>
           </CardTitle>
-          <CardDescription>Bitte anmelden. Kollegen nutzen das Team-Konto.</CardDescription>
+          <CardDescription>{adminMode ? 'Anmeldung mit E-Mail und Passwort.' : 'Team-Passwort eingeben.'}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={onSubmit} className="flex flex-col gap-4">
+            {adminMode ? (
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="email">E-Mail</Label>
+                <Input id="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+              </div>
+            ) : (
+              // für den Passwort-Speicher des Handys
+              <input type="hidden" name="username" autoComplete="username" value={TEAM_EMAIL} readOnly />
+            )}
             <div className="flex flex-col gap-2">
-              <Label htmlFor="email">E-Mail</Label>
-              <Input id="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="password">Passwort</Label>
+              <Label htmlFor="password">{adminMode ? 'Passwort' : 'Team-Passwort'}</Label>
               <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
             </div>
             <Button type="submit" size="lg" disabled={busy}>Anmelden</Button>
-            <Button type="button" variant="ghost" onClick={sendMagicLink} disabled={busy}>
-              <Mail /> Anmelde-Link per E-Mail (Admins)
-            </Button>
+            {adminMode ? (
+              <>
+                <Button type="button" variant="ghost" onClick={sendMagicLink} disabled={busy}>
+                  <Mail /> Anmelde-Link per E-Mail (Admins)
+                </Button>
+                {TEAM_EMAIL && (
+                  <Button type="button" variant="ghost" onClick={() => setAdminMode(false)}>
+                    Zurück zur Team-Anmeldung
+                  </Button>
+                )}
+              </>
+            ) : (
+              <Button type="button" variant="ghost" onClick={() => setAdminMode(true)}>
+                <ShieldCheck /> Admin-Anmeldung
+              </Button>
+            )}
           </form>
         </CardContent>
       </Card>

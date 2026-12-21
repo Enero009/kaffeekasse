@@ -340,7 +340,7 @@ Testdaten wurden gelöscht, die echte Namensliste und der echte Anfangsbestand s
 **Betrieb:**
 - Datenbank: Supabase (Region Frankfurt). Selbst-Registrierung ist ausgeschaltet. Konten: 1 Admin (der Ersteller) + 1 gemeinsames Team-Konto (viewer).
 - Hosting: **Netlify** (`kaffeekasse-jkxt.netlify.app`), baut bei jedem Push auf `main` automatisch neu. Vercel wurde nicht genutzt (Bestätigungscode kam nicht an). `netlify.toml` und `vercel.json` liegen beide im Repo.
-- Umgebungsvariablen in Netlify: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_SECRET_KEY` (nur für die Netlify-Funktionen). Neu bauen lässt sich Netlify am einfachsten durch einen Push auf `main`.
+- Umgebungsvariablen in Netlify: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_SECRET_KEY` (nur für die Netlify-Funktionen), `VITE_TEAM_EMAIL` (E-Mail des Team-Kontos: dann gibt das Team auf der Anmeldeseite nur das Passwort ein; Admins tippen auf „Admin-Anmeldung“). Team-Anmeldung bleibt (Entscheidung 21.12.2026: kein offener Zugang ohne Passwort). Neu bauen lässt sich Netlify am einfachsten durch einen Push auf `main`.
 
 **Migrationen** (in Supabase im SQL-Editor, der Reihe nach, jede nur einmal):
 1. `20261220000000_init.sql` – eingespielt
