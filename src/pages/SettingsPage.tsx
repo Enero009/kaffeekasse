@@ -14,6 +14,7 @@ import { parseNameList, type ImportRow } from '@/lib/csv'
 import { compareNames, fullName } from '@/lib/names'
 import type { Employee, Profile, Settings } from '@/lib/types'
 import { useQuery } from '@/lib/useQuery'
+import { AutomationCard, ExportCard } from '@/pages/SettingsExtras'
 
 export function SettingsPage() {
   return (
@@ -24,6 +25,8 @@ export function SettingsPage() {
       <EmployeesCard />
       <ImportCard />
       <UsersCard />
+      <ExportCard />
+      <AutomationCard />
     </div>
   )
 }

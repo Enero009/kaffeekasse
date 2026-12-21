@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Coffee, PackageOpen, PartyPopper, Plus, Search, Users, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 import { AdminOnly, useAuth } from '@/auth/AuthProvider'
+import { JobWarnings } from '@/components/JobWarnings'
 import { RoundBanner } from '@/components/RoundBanner'
 import { RoundDialog } from '@/components/RoundDialog'
 import { Tally } from '@/components/Tally'
@@ -115,6 +116,8 @@ export function ListPage() {
   return (
     <div className="flex flex-col gap-4">
       {round.data && <RoundBanner round={round.data} />}
+
+      <JobWarnings />
 
       {lowStock.length > 0 && (
         <Link

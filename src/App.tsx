@@ -1,5 +1,4 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
-import { Tag } from 'lucide-react'
 import { AuthProvider, useAuth } from '@/auth/AuthProvider'
 import { Layout } from '@/components/Layout'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -8,7 +7,7 @@ import { EmployeePage } from '@/pages/EmployeePage'
 import { HistoryPage } from '@/pages/HistoryPage'
 import { ListPage } from '@/pages/ListPage'
 import { LoginPage } from '@/pages/LoginPage'
-import { PlaceholderPage } from '@/pages/PlaceholderPage'
+import { OffersPage } from '@/pages/OffersPage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { StockPage } from '@/pages/StockPage'
 import { SetupMissingPage } from '@/pages/SetupMissingPage'
@@ -30,7 +29,7 @@ function AppRoutes() {
       <Route element={<Layout />}>
         <Route index element={<ListPage />} />
         <Route path="vorrat" element={<StockPage />} />
-        <Route path="angebote" element={<PlaceholderPage icon={<Tag />} title="Angebote" text="Angebote der Woche folgen in Phase 4." />} />
+        <Route path="angebote" element={<OffersPage />} />
         <Route path="verlauf" element={<HistoryPage />} />
         <Route path="mitarbeiter/:id" element={<EmployeePage />} />
         <Route path="einstellungen" element={isAdmin ? <SettingsPage /> : <Navigate to="/" replace />} />

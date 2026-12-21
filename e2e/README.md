@@ -10,7 +10,7 @@ Voraussetzungen: Postgres 15+, PostgREST 12, Node, Playwright.
 # 1. Datenbank anlegen (Stub + Migrationen) und Rolle für PostgREST
 createdb kk_e2e
 psql -d kk_e2e -f supabase/tests/00_supabase_stub.sql $(printf -- '-f %s ' supabase/migrations/*.sql)
-psql -d kk_e2e -c "create role authenticator login noinherit; grant anon, authenticated to authenticator;"
+psql -d kk_e2e -c "create role authenticator login noinherit; grant anon, authenticated, service_role to authenticator;"
 psql -d kk_e2e -c "insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a','admin@example.org'),
   ('00000000-0000-0000-0000-00000000000b','team@example.org');
@@ -30,6 +30,10 @@ node e2e/e2e.cjs /tmp/screens
 # Phase 3 (Vorrat + Scanner mit simulierter Kamera, die einen echten EAN-13-Barcode zeigt)
 python3 e2e/make_barcode_video.py 400606708425 /tmp/barcode.y4m
 node e2e/e2e-phase3.cjs /tmp/screens /tmp/barcode.y4m
+
+# Phase 4 (Angebote, Hinweise, CSV-Export)
+psql -d kk_e2e -f e2e/seed.sql && psql -d kk_e2e -f e2e/seed-phase4.sql
+node e2e/e2e-phase4.cjs /tmp/screens
 ```
 
 Vor jedem erneuten Lauf `psql -d kk_e2e -f e2e/seed.sql` (setzt die Testdaten zurück).

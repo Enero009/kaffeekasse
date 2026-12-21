@@ -326,7 +326,7 @@ Alle drei Wege sind **inoffiziell** und können sich jederzeit ändern. Deshalb 
 3. Es gibt Bargeld → **Anfangsbestand** in den Einstellungen. Alte Stände der Papierliste als Buchung `uebertrag` je Person (Schulden negativ, Rest positiv).
 4. Erster Admin: der Ersteller (per `supabase/bootstrap_admin.sql` setzen).
 5. **Tee wird nicht im Vorrat geführt**, nur gezählt. Vorratskategorien: bohnen, milch, zucker, sonstiges.
-6. Märkte in Dingolfing: **REWE, EDEKA, Kaufland, Lidl, Netto**. Apify/kaufDA noch offen (in Phase 4 klären).
+6. Märkte: **REWE, EDEKA, Kaufland, Lidl, Netto**. Standort für Angebote: **84028 Landshut**. Kein Apify (Entscheidung Phase 4).
 7. **„Kaffee ausgeben“ – geänderte Regel (ersetzt Abschnitt 6):** An einem Runden-Tag werden **keine Striche** gemacht, Kaffee/Tee ist einfach frei. Schon gemachte Striche bleiben bezahlt (keine Rückerstattung). Wird trotzdem ein Strich gebucht, kostet er normal (App fragt vorher nach). Keine Gold-Striche, keine Kaffee-Zählung pro Runde.
 
 ---
@@ -349,11 +349,13 @@ Testdaten wurden gelöscht, die echte Namensliste und der echte Anfangsbestand s
 4. `20261220030000_round_no_tally.sql` – eingespielt (neue Runden-Regel, siehe 14.7)
 5. `20261221000000_phase3_stock.sql` – eingespielt (Vorrat: Storno, Bestand ≥ 0)
 6. `20261221010000_product_price.sql` – eingespielt (Preis pro Packung am Produkt merken)
+7. `20261222000000_phase4_offers.sql` – **muss noch eingespielt werden** (Angebote, Status der Abrufe, Standort Landshut 84028)
 
 Neue Migrationen immer als neue Datei mit späterem Zeitstempel anlegen, nie alte ändern. Tabellenrechte (`grant …`) immer ausdrücklich mitschreiben. Tests: `supabase/tests/run.sh` (Stub ist so streng wie Supabase), Browser-Test: `e2e/README.md`.
 
 **Nächste Schritte:**
 1. Phase 3 am Handy getestet (21.12.2026): Scannen, Taschenlampe, Preis pro Packung funktionieren. Offen: Safari im normalen Modus zeigte noch eine alte zwischengespeicherte Version – bis das geklärt ist, wird im privaten Tab gearbeitet.
-2. Phase 4: Angebote & Extras (CSV-Export, Keep-alive gegen Supabase-Pause). Vorher klären: Apify/kaufDA ja oder nein.
+2. Phase 4 gebaut (22.12.2026): Angebote-Tab (selbst eintragen, Prospekt-Links, „Eure Sorte im Angebot“, Gültigkeit klein in Klammern neben dem Preis), rote Hinweise bei Problemen, CSV-Export, Wachhalten donnerstags über Netlify. Noch zu tun: Migration 7 einspielen, in Netlify `SUPABASE_SECRET_KEY` setzen, dann in den Einstellungen „Verbindung prüfen“.
+3. Automatischer Angebote-Abruf: Entscheidung: kein Apify; Abruf **nur einmal pro Woche, montags**; Standort 84028 Landshut (Preise der Ketten sind überall gleich); Märkte REWE, EDEKA, Kaufland, Lidl, Netto (alle Prospekte Mo–Sa); Angebote, die erst ab einem späteren Tag gelten, sollen das zeigen. Geplante Quelle war Marktguru (inoffiziell) – ist noch nicht gebaut, weil der Zugriff erst freigegeben werden muss. Bei Fehlern im Abruf muss die App einen Hinweis zeigen (Tabelle `jobs`, Funktion `report_job`).
 
 **Arbeitsweise:** Gearbeitet wird **nur mit Handy und Tablet** (kein PC). Anleitungen deshalb kurz, Schritt für Schritt, in kleinen Etappen, mit genauen Menünamen und Hinweis, dass Knöpfe leicht anders heißen können. Eingaben kommen per Spracheingabe – Tippfehler/Verhörer wohlwollend deuten. Keine E-Mail-Adressen oder Schlüssel ins Repo schreiben.
