@@ -351,7 +351,7 @@ Testdaten wurden gelöscht, die echte Namensliste und der echte Anfangsbestand s
 6. `20261221010000_product_price.sql` – eingespielt (Preis pro Packung am Produkt merken)
 7. `20261222000000_phase4_offers.sql` – eingespielt (Status der automatischen Abläufe; legt auch die Angebote-Tabelle an, die Migration 8 wieder entfernt)
 8. `20261222010000_remove_offers.sql` – eingespielt (Angebote wieder entfernt)
-9. `20261223000000_team_view_list_period.sql` – **noch einspielen** (Team-Konto sieht nur die Mitarbeiter-Liste, „Neue Liste beginnen“, „Zuletzt aktualisiert“)
+9. `20261223000000_team_view_list_period.sql` – eingespielt (Team-Konto sieht nur die Mitarbeiter-Liste, „Neue Liste beginnen“, „Zuletzt aktualisiert“)
 
 Neue Migrationen immer als neue Datei mit späterem Zeitstempel anlegen, nie alte ändern. Tabellenrechte (`grant …`) immer ausdrücklich mitschreiben. Tests: `supabase/tests/run.sh` (Stub ist so streng wie Supabase), Browser-Test: `e2e/README.md`.
 
