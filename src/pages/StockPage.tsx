@@ -107,7 +107,7 @@ export function StockPage() {
 
       {lastChange && (
         <p className="-mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Clock className="size-3.5" /> Zuletzt bearbeitet: {formatDateTime(lastChange)} Uhr
+          <Clock className="size-3.5" /> Letzter Stand: {formatDateTime(lastChange)} Uhr
         </p>
       )}
 
