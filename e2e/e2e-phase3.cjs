@@ -1,6 +1,7 @@
 // Browser-Test Phase 3 (Vorrat + Scanner) – gleiche Umgebung wie e2e.cjs.
 // Aufruf: node e2e/e2e-phase3.cjs <screenshot-ordner> <barcode.y4m>
 const { chromium } = require('playwright');
+const { execSync } = require('child_process');
 const crypto = require('crypto');
 const [OUT, VIDEO] = process.argv.slice(2);
 const SECRET = 'e2e-test-secret-that-is-at-least-32-chars-long';
@@ -120,6 +121,27 @@ let P; (async () => {
   await rows.first().getByRole('button', { name: 'Stornieren' }).click();
   await p.getByText('Storniert', { exact: true }).waitFor();
   check(await p.getByText('1 Packung', { exact: true }).first().isVisible(), 'Storno „Aufgebraucht“ → Bestand wieder 1');
+
+  // 7b. Plus öffnet das Einkaufs-Fenster, Preis vorausgefüllt, „Aus der Kasse“ mindert den Kassenstand (auch im Vorrat sichtbar)
+  const vCash = async () => (await p.locator('text=Kassenstand').locator('..').innerText()).split('\n').pop().trim();
+  const before7 = await vCash();
+  await p.getByRole('button', { name: 'Vollmilch 1,5 % +1' }).click();
+  await p.getByRole('button', { name: '+1 einbuchen' }).waitFor();
+  check((await p.getByLabel('Preis pro Packung (€)').inputValue()) === '1,19', 'Plus: Einkaufs-Fenster mit gemerktem Preis');
+  await p.getByRole('button', { name: 'Aus der Kasse' }).click();
+  await p.getByRole('button', { name: '+1 einbuchen' }).click();
+  await p.getByText('1,19 € aus der Kasse').first().waitFor();
+  await p.waitForTimeout(500);
+  const after7 = await vCash();
+  check(before7 === '64,02 €' && after7 === '62,83 €', `Vorrat zeigt Kassenstand, Plus mindert ihn (${before7} → ${after7})`);
+  execSync(`psql -q -d kk_e2e -c "insert into stock_movements (product_id, delta, reason) select id, 1, 'einkauf' from products"`); // mehr als 5 Buchungen
+  await p.reload(); await p.getByText('Letzte Lagerbuchungen').waitFor(); await p.waitForTimeout(500);
+  const shown = await p.locator('section', { hasText: 'Letzte Lagerbuchungen' }).locator('li').count();
+  const more = p.getByRole('button', { name: /Mehr anzeigen/ });
+  if (await more.count()) { await more.click(); }
+  const all = await p.locator('section', { hasText: 'Letzte Lagerbuchungen' }).locator('li').count();
+  check(shown === 5 && all > 5, `Lagerbuchungen: ${shown} gezeigt, nach „Mehr anzeigen“ ${all}`);
+  await p.screenshot({ path: `${OUT}/p3-08-vorrat-kasse.png`, fullPage: true });
 
   // 8. Viewer
   const v = await open(browser, TEAM);

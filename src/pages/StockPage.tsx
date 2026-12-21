@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Clock, Loader2, Minus, Package, Plus, ScanBarcode, Undo2 } from 'lucide-react'
+import { ChevronDown, Clock, Loader2, Minus, Package, Plus, ScanBarcode, Undo2, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 import { AdminOnly, useAuth } from '@/auth/AuthProvider'
 import { ProductDialog, type ProductDraft } from '@/components/ProductDialog'
@@ -21,8 +21,10 @@ export function StockPage() {
   const { isAdmin } = useAuth()
   const products = useQuery(() => supabase.from('products').select('*').eq('active', true).order('name').returns<Product[]>())
   const movements = useQuery(() =>
-    supabase.from('stock_movements').select('*, products(name)').order('created_at', { ascending: false }).limit(30).returns<StockMovement[]>(),
+    supabase.from('stock_movements').select('*, products(name)').order('created_at', { ascending: false }).limit(200).returns<StockMovement[]>(),
   )
+  const cash = useQuery(() => supabase.from('cash_balance').select('cash_cents').maybeSingle<{ cash_cents: number }>())
+  const [showAll, setShowAll] = useState(false)
 
   const [scanOpen, setScanOpen] = useState(false)
   const [looking, setLooking] = useState(false)
@@ -32,6 +34,7 @@ export function StockPage() {
   const reload = () => {
     void products.reload()
     void movements.reload()
+    void cash.reload()
   }
 
   const grouped = useMemo(
@@ -70,14 +73,16 @@ export function StockPage() {
   }
 
   async function quick(p: Product, delta: 1 | -1) {
+    // Plus = Einkauf → Fenster mit Preis und „Aus der Kasse / Privat“, damit der Kassenstand stimmt
+    if (delta > 0) return setSelected({ product: p, purchase: true })
     const { data, error } = await supabase
       .from('stock_movements')
-      .insert({ product_id: p.id, delta, reason: delta > 0 ? 'einkauf' : 'verbrauch' })
+      .insert({ product_id: p.id, delta, reason: 'verbrauch' })
       .select('id')
       .single<{ id: string }>()
     if (error || !data) return toast.error(stockErrorText(error?.message ?? ''))
     reload()
-    toast(`${p.name}: ${delta > 0 ? '+1' : '−1'}`, {
+    toast(`${p.name}: −1`, {
       duration: 5000,
       action: { label: 'Rückgängig', onClick: () => reverse(data.id, false) },
     })
@@ -105,6 +110,13 @@ export function StockPage() {
         </AdminOnly>
       </div>
 
+      {cash.data && (
+        <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3">
+          <Wallet className="size-5 text-primary" />
+          <span className="text-sm text-muted-foreground">Kassenstand</span>
+          <span className="tabular ml-auto text-lg font-semibold">{formatCents(cash.data.cash_cents, { sign: false })}</span>
+        </div>
+      )}
       {lastChange && (
         <p className="-mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
           <Clock className="size-3.5" /> Letzter Stand: {formatDateTime(lastChange)} Uhr
@@ -146,7 +158,7 @@ export function StockPage() {
         <section className="flex flex-col gap-2">
           <h2 className="font-semibold">Letzte Lagerbuchungen</h2>
           <ul className="divide-y rounded-xl border bg-card">
-            {movements.data!.map((m) => {
+            {movements.data!.slice(0, showAll ? undefined : 5).map((m) => {
               const reversed = m.reversed_at !== null
               return (
                 <li key={m.id} className={cn('flex items-center gap-3 px-3 py-2.5 text-sm', reversed && 'opacity-55')}>
@@ -157,7 +169,7 @@ export function StockPage() {
                     <div className="truncate font-medium">{m.products?.name ?? 'Produkt'}</div>
                     <div className="truncate text-xs text-muted-foreground">
                       {formatDateTime(m.created_at)} · {m.reason === 'einkauf' ? 'Einkauf' : m.reason === 'verbrauch' ? 'Aufgebraucht' : 'Korrektur'}
-                      {m.price_cents ? ` · ${formatCents(m.price_cents, { sign: false })} aus der Kasse` : ''}
+                      {m.price_cents ? ` · ${formatCents(m.price_cents, { sign: false })} aus der Kasse` : m.reason === 'einkauf' ? ' · privat' : ''}
                     </div>
                   </div>
                   {isAdmin && !reversed && (
@@ -170,6 +182,12 @@ export function StockPage() {
               )
             })}
           </ul>
+          {movements.data!.length > 5 && (
+            <Button variant="outline" onClick={() => setShowAll((v) => !v)}>
+              <ChevronDown className={cn('transition-transform', showAll && 'rotate-180')} />
+              {showAll ? 'Weniger anzeigen' : `Mehr anzeigen (${movements.data!.length - 5} weitere)`}
+            </Button>
+          )}
         </section>
       )}
 
