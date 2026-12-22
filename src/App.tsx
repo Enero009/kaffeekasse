@@ -6,6 +6,7 @@ import { supabaseConfigured } from '@/lib/supabase'
 import { EmployeePage } from '@/pages/EmployeePage'
 import { HistoryPage } from '@/pages/HistoryPage'
 import { ListPage } from '@/pages/ListPage'
+import { ListScanPage } from '@/pages/ListScanPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { StockPage } from '@/pages/StockPage'
@@ -31,6 +32,7 @@ function AppRoutes() {
         <Route path="vorrat" element={isAdmin ? <StockPage /> : <Navigate to="/" replace />} />
         <Route path="verlauf" element={isAdmin ? <HistoryPage /> : <Navigate to="/" replace />} />
         <Route path="mitarbeiter/:id" element={isAdmin ? <EmployeePage /> : <Navigate to="/" replace />} />
+        <Route path="liste-einlesen" element={isAdmin ? <ListScanPage /> : <Navigate to="/" replace />} />
         <Route path="einstellungen" element={isAdmin ? <SettingsPage /> : <Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ShieldCheck, Upload } from 'lucide-react'
+import { Camera, ShieldCheck, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '@/auth/AuthProvider'
 import { Button } from '@/components/ui/button'
@@ -74,6 +74,11 @@ function ListCard() {
         </div>
         <Button variant="outline" onClick={start} disabled={busy}>
           Neue Liste beginnen
+        </Button>
+        <Button asChild>
+          <Link to="/liste-einlesen">
+            <Camera /> Papierliste fotografieren
+          </Link>
         </Button>
       </CardContent>
     </Card>
