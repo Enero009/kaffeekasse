@@ -14,6 +14,12 @@ type Hint = { text: string; ok: boolean }
 const INTERVAL_MS = 200
 const STABLE_FRAMES = 6 // ca. 1 Sekunde ruhig halten
 const MOVE_TOLERANCE = 0.015 // Anteil der Bilddiagonale, den sich die Ecken bewegen dürfen
+// Ruhigere Anzeige: Rahmen gleitet weich mit, Ausreißer und kurze Aussetzer werden überbrückt,
+// ein neuer Hinweis erscheint erst, wenn er mehrmals hintereinander gleich ist.
+const SMOOTHING = 0.35 // Anteil der neuen Erkennung pro Bild (Rest: bisheriger Rahmen)
+const JUMP = 0.08 // Sprung größer als 8 % der Diagonale = Ausreißer, erst beim zweiten Mal übernehmen
+const HOLD_FRAMES = 3 // so viele Bilder ohne Erkennung wird der alte Rahmen noch gezeigt (ca. 0,6 s)
+const HINT_FRAMES = 3 // so oft muss ein neuer Hinweis hintereinander kommen, bevor er angezeigt wird
 
 function cameraErrorText(e: unknown): string {
   const name = e instanceof DOMException ? e.name : ''
@@ -34,7 +40,7 @@ function polygonArea(c: CornerPoints) {
   return Math.abs(a) / 2
 }
 
-/** Alle vier Ecken ungefähr rechtwinklig (70°–110°)? Sonst ist das Handy schräg oder die Erkennung daneben. */
+/** Alle vier Ecken ungefähr rechtwinklig (65°–115°)? Sonst ist das Handy schräg oder die Erkennung daneben. */
 function rightAngles(c: CornerPoints) {
   const p = pts(c)
   return p.every((cur, i) => {
@@ -43,11 +49,11 @@ function rightAngles(c: CornerPoints) {
     const v1 = { x: a.x - cur.x, y: a.y - cur.y }
     const v2 = { x: b.x - cur.x, y: b.y - cur.y }
     const cos = (v1.x * v2.x + v1.y * v2.y) / (Math.hypot(v1.x, v1.y) * Math.hypot(v2.x, v2.y))
-    return Math.abs(cos) < Math.cos((70 * Math.PI) / 180)
+    return Math.abs(cos) < Math.cos((65 * Math.PI) / 180)
   })
 }
 
-/** Gegenüberliegende Kanten ungefähr parallel (höchstens 5° Unterschied)? */
+/** Gegenüberliegende Kanten ungefähr parallel (höchstens 7° Unterschied)? */
 function parallelSides(c: CornerPoints) {
   const dir = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.atan2(b.y - a.y, b.x - a.x)
   const diff = (a: number, b: number) => {
@@ -56,8 +62,8 @@ function parallelSides(c: CornerPoints) {
     return (d * 180) / Math.PI
   }
   return (
-    diff(dir(c.topLeft, c.topRight), dir(c.bottomLeft, c.bottomRight)) <= 5 &&
-    diff(dir(c.topLeft, c.bottomLeft), dir(c.topRight, c.bottomRight)) <= 5
+    diff(dir(c.topLeft, c.topRight), dir(c.bottomLeft, c.bottomRight)) <= 7 &&
+    diff(dir(c.topLeft, c.bottomLeft), dir(c.topRight, c.bottomRight)) <= 7
   )
 }
 
@@ -74,7 +80,7 @@ export function judge(c: CornerPoints | null, w: number, h: number): Hint {
   const right = dist(c.topRight, c.bottomRight)
   const ratio = Math.min(top, bottom) / Math.max(top, bottom)
   const ratio2 = Math.min(left, right) / Math.max(left, right)
-  if (ratio < 0.85 || ratio2 < 0.85 || !rightAngles(c) || !parallelSides(c)) return { text: 'Handy gerade über das Blatt halten', ok: false }
+  if (ratio < 0.82 || ratio2 < 0.82 || !rightAngles(c) || !parallelSides(c)) return { text: 'Handy gerade über das Blatt halten', ok: false }
   return { text: 'Gut so – ruhig halten …', ok: true }
 }
 
@@ -82,6 +88,16 @@ function maxMove(a: CornerPoints, b: CornerPoints) {
   const pa = pts(a)
   const pb = pts(b)
   return Math.max(...pa.map((p, i) => dist(p, pb[i])))
+}
+
+function blend(a: CornerPoints, b: CornerPoints, t: number): CornerPoints {
+  const mix = (p: { x: number; y: number }, q: { x: number; y: number }) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t })
+  return {
+    topLeft: mix(a.topLeft, b.topLeft),
+    topRight: mix(a.topRight, b.topRight),
+    bottomRight: mix(a.bottomRight, b.bottomRight),
+    bottomLeft: mix(a.bottomLeft, b.bottomLeft),
+  }
 }
 
 export default function DocScanner({ onCapture }: { onCapture: (c: Capture) => void }) {
@@ -146,6 +162,12 @@ export default function DocScanner({ onCapture }: { onCapture: (c: Capture) => v
         await scanner.initialize()
         let last: CornerPoints | null = null
         let stable = 0
+        let shown: CornerPoints | null = null // geglätteter Rahmen für die Anzeige
+        let missed = 0
+        let jumpCandidate: CornerPoints | null = null
+        let shownHint: Hint | null = null
+        let pendingHint = ''
+        let pendingCount = 0
 
         const tick = async () => {
           if (stopped || doneRef.current) return
@@ -157,13 +179,44 @@ export default function DocScanner({ onCapture }: { onCapture: (c: Capture) => v
               const r = await scanner.scan(video)
               const c = r.success && r.isValid !== false ? r.corners : null
               const j = judge(c, w, h)
+              const diag = Math.hypot(w, h)
               cornersRef.current = c
               okRef.current = j.ok
-              setCorners(c)
-              if (j.ok && c && last && maxMove(c, last) < MOVE_TOLERANCE * Math.hypot(w, h)) stable++
+
+              // Rahmen glätten
+              if (c) {
+                missed = 0
+                if (!shown) shown = c
+                else if (maxMove(c, shown) > JUMP * diag) {
+                  // großer Sprung: nur übernehmen, wenn er sich beim nächsten Bild bestätigt
+                  if (jumpCandidate && maxMove(c, jumpCandidate) < JUMP * diag) {
+                    shown = c
+                    jumpCandidate = null
+                  } else jumpCandidate = c
+                } else {
+                  shown = blend(shown, c, SMOOTHING)
+                  jumpCandidate = null
+                }
+              } else if (++missed > HOLD_FRAMES) {
+                shown = null
+                jumpCandidate = null
+              }
+              setCorners(shown)
+
+              // Hinweis erst wechseln, wenn er mehrmals hintereinander gleich ist
+              if (j.text === pendingHint) pendingCount++
+              else {
+                pendingHint = j.text
+                pendingCount = 1
+              }
+              if (!shownHint || pendingCount >= HINT_FRAMES || (j.ok && stable >= 1)) {
+                if (shownHint?.text !== j.text) setHint(j)
+                shownHint = j
+              }
+
+              if (j.ok && c && last && maxMove(c, last) < MOVE_TOLERANCE * diag) stable++
               else stable = j.ok ? 1 : 0
               last = c
-              setHint(j)
               setProgress(Math.min(1, stable / STABLE_FRAMES))
               if (stable >= STABLE_FRAMES && c) return grab(c, true)
             }
@@ -251,7 +304,6 @@ export default function DocScanner({ onCapture }: { onCapture: (c: Capture) => v
       >
         <Camera className="size-7" />
       </button>
-      
     </div>
   )
 }
