@@ -1,7 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { Coffee, History, LogOut, Moon, Package, Settings, Sun, Users } from 'lucide-react'
 import { useAuth } from '@/auth/AuthProvider'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTheme } from '@/lib/useTheme'
 import { cn } from '@/lib/utils'
@@ -25,13 +24,13 @@ export function Layout() {
       <header className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-3xl items-center gap-2 px-4">
           <Coffee className="size-5 text-primary" />
-          <span className="whitespace-nowrap font-semibold">
+          <span className="whitespace-nowrap font-medium">
             Kaffeekasse <span className="text-primary">VAM2</span>
           </span>
           {isAdmin && (
-            <Badge className="ml-1" title={profile?.email ?? undefined}>
+            <span className="ml-1 text-xs text-muted-foreground" title={profile?.email ?? undefined}>
               Admin
-            </Badge>
+            </span>
           )}
           <div className="ml-auto flex items-center">
             <Button variant="ghost" size="icon" onClick={toggle} aria-label="Hell/Dunkel umschalten">

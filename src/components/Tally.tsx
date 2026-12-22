@@ -1,6 +1,6 @@
 /**
- * Zählstriche wie auf der Papierliste: 4 senkrechte + 1 querer Strich je 5er-Bündel.
- * Bezahlte Striche in Textfarbe, gratis (Runde) in Gold. Daneben klein und blass die Zahl.
+ * Zählstriche wie auf der Papierliste: 4 senkrechte + 1 querer Strich je 5er-Bündel,
+ * leicht unregelmäßig wie von Hand gezogen. Daneben klein die Zahl.
  */
 export function Tally({ paid, free = 0, label }: { paid: number; free?: number; label: string }) {
   const total = paid + free
@@ -9,32 +9,47 @@ export function Tally({ paid, free = 0, label }: { paid: number; free?: number; 
   for (let i = 0; i < strokes.length; i += 5) bundles.push(strokes.slice(i, i + 5))
 
   return (
-    <span
-      className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1"
-      aria-label={`${label}: ${total}${free ? `, davon ${free} gratis` : ''}`}
-    >
+    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1" aria-label={`${label}: ${total}${free ? `, davon ${free} gratis` : ''}`}>
       {total === 0 ? (
-        <span className="text-muted-foreground">—</span>
+        <span className="text-muted-foreground/60">–</span>
       ) : (
-        bundles.map((b, i) => <Bundle key={i} strokes={b} />)
+        <>
+          {bundles.map((b, i) => <Bundle key={i} strokes={b} seed={i} />)}
+          <span className="tabular text-xs text-muted-foreground">{total}</span>
+        </>
       )}
-      <span className="tabular text-xs text-muted-foreground/70">({total})</span>
     </span>
   )
 }
 
-const color = (s: 'paid' | 'free') => (s === 'free' ? 'var(--gold)' : 'currentColor')
+const color = (s: 'paid' | 'free') => (s === 'free' ? 'var(--gold)' : 'var(--foreground)')
+// kleine, gleichbleibende Abweichungen, damit es nach Stift aussieht
+const wobble = (n: number) => (((n * 9301 + 49297) % 233280) / 233280 - 0.5) * 1.6
 
-function Bundle({ strokes }: { strokes: ('paid' | 'free')[] }) {
+function Bundle({ strokes, seed }: { strokes: ('paid' | 'free')[]; seed: number }) {
   const verticals = strokes.slice(0, 4)
   const cross = strokes[4]
-  const width = cross ? 22 : verticals.length * 5 + 1
+  const width = cross ? 24 : verticals.length * 5 + 2
   return (
-    <svg width={width} height="18" viewBox={`0 0 ${width} 18`} aria-hidden className="shrink-0">
-      {verticals.map((s, i) => (
-        <line key={i} x1={3 + i * 5} y1="2" x2={3 + i * 5} y2="16" stroke={color(s)} strokeWidth="2" strokeLinecap="round" />
-      ))}
-      {cross && <line x1="0.5" y1="14" x2="21.5" y2="4" stroke={color(cross)} strokeWidth="2" strokeLinecap="round" />}
+    <svg width={width} height="18" viewBox={`0 0 ${width} 18`} aria-hidden className="shrink-0 overflow-visible">
+      {verticals.map((s, i) => {
+        const k = seed * 5 + i
+        const x = 3.5 + i * 5
+        return (
+          <path
+            key={i}
+            d={`M${x + wobble(k)} ${2 + wobble(k + 7) * 0.6} Q${x + wobble(k + 3) * 0.7} 9 ${x - wobble(k + 1)} ${16 + wobble(k + 11) * 0.6}`}
+            stroke={color(s)}
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            fill="none"
+            opacity="0.85"
+          />
+        )
+      })}
+      {cross && (
+        <path d={`M0.5 ${13.5 + wobble(seed)} Q12 ${9 + wobble(seed + 2)} 23.5 ${4.5 + wobble(seed + 4)}`} stroke={color(cross)} strokeWidth="1.6" strokeLinecap="round" fill="none" opacity="0.85" />
+      )}
     </svg>
   )
 }

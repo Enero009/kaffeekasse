@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Clock, Coffee, PartyPopper, Plus, Search, Users, Wallet } from 'lucide-react'
+import { Coffee, Leaf, PartyPopper, Plus, Search, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { AdminOnly, useAuth } from '@/auth/AuthProvider'
 import { JobWarnings } from '@/components/JobWarnings'
@@ -8,7 +8,7 @@ import { RoundBanner } from '@/components/RoundBanner'
 import { RoundDialog } from '@/components/RoundDialog'
 import { Tally } from '@/components/Tally'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -143,21 +143,23 @@ export function ListPage() {
       <JobWarnings />
 
 
-      <div className={cn('grid gap-3', isAdmin ? 'grid-cols-2' : 'grid-cols-1')}>
-        <AdminOnly>
-          <Stat icon={<Wallet />} label="Kassenstand" loading={cash.loading}>
-            {formatCents(cash.data?.cash_cents ?? 0, { sign: false })}
+      <Card className="overflow-hidden shadow-none">
+        <div className={cn('grid divide-x', isAdmin ? 'grid-cols-2' : 'grid-cols-1')}>
+          <AdminOnly>
+            <Stat label="Kassenstand" loading={cash.loading}>
+              {formatCents(cash.data?.cash_cents ?? 0, { sign: false })}
+            </Stat>
+          </AdminOnly>
+          <Stat label={listStart ? `Kaffees seit ${formatShortDate(listStart)}` : 'Kaffees'} loading={drinks.loading || settings.loading}>
+            {coffeeTotal}
           </Stat>
-        </AdminOnly>
-        <Stat icon={<Coffee />} label={listStart ? `Kaffees seit ${formatShortDate(listStart)}` : 'Kaffees'} loading={drinks.loading || settings.loading}>
-          {coffeeTotal}
-        </Stat>
-      </div>
-      {lastUpdate.data && (
-        <p className="-mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Clock className="size-3.5" /> Letzter Stand: {formatDateTime(lastUpdate.data as unknown as string)} Uhr
-        </p>
-      )}
+        </div>
+        {lastUpdate.data && (
+          <div className="border-t px-4 py-2 text-xs text-muted-foreground">
+            Letzter Stand {formatDateTime(lastUpdate.data as unknown as string)} Uhr
+          </div>
+        )}
+      </Card>
 
       <AdminOnly>
         {!round.data && (
@@ -196,44 +198,37 @@ export function ListPage() {
           {balances.data?.length ? 'Suche oder Filter anpassen.' : 'Ein Admin kann unten Mitarbeiter anlegen oder in den Einstellungen eine Liste importieren.'}
         </EmptyState>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <Card className="overflow-hidden shadow-none">
+        <ul className="divide-y">
           {rows.map((e) => {
             const c = counts.get(e.employee_id) ?? emptyCounts
             const negative = e.balance_cents < 0
             return (
-              <li
-                key={e.employee_id}
-                className={cn('rounded-xl border bg-card px-3 py-2.5', negative && 'border-destructive/30 bg-negative-bg')}
-              >
-                <div className="flex items-center gap-3">
-                  <span className={cn('tabular w-[4.75rem] shrink-0 font-semibold', negative && 'text-destructive')}>
-                    {formatCents(e.balance_cents)}
-                  </span>
-                  {isAdmin ? (
-                    <Link to={`/mitarbeiter/${e.employee_id}`} className="min-w-0 flex-1 break-words font-medium leading-tight hover:underline">
-                      {fullName(e)}
-                    </Link>
-                  ) : (
-                    <span className="min-w-0 flex-1 break-words font-medium leading-tight">{fullName(e)}</span>
-                  )}
-                  {isAdmin && (
-                    <div className="flex shrink-0 gap-1.5">
-                      <Button variant="outline" className="h-12 w-12 px-0 text-base" onClick={() => book(e, 'kaffee')} aria-label={`Kaffee für ${e.first_name}`}>
-                        +☕
-                      </Button>
-                      <Button variant="outline" className="h-12 w-12 px-0 text-base" onClick={() => book(e, 'tee')} aria-label={`Tee für ${e.first_name}`}>
-                        +🍵
-                      </Button>
-                    </div>
-                  )}
-                </div>
-                <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 pl-[5.5rem] text-sm">
+              <li key={e.employee_id} className={cn('relative grid grid-cols-[4.5rem_1fr_auto] items-center gap-x-3 gap-y-1 py-3 pl-3 pr-3', negative && 'bg-negative-bg')}>
+                {negative && <span className="absolute inset-y-3 left-0 w-0.5 rounded-full bg-destructive" />}
+                <span data-testid="balance" className={cn('tabular text-right font-medium', negative && 'text-destructive')}>
+                  {formatCents(e.balance_cents)}
+                </span>
+                {isAdmin ? (
+                  <Link to={`/mitarbeiter/${e.employee_id}`} className="truncate font-medium hover:underline">
+                    {fullName(e)}
+                  </Link>
+                ) : (
+                  <span className="truncate font-medium">{fullName(e)}</span>
+                )}
+                {isAdmin ? (
+                  <div className="flex gap-1.5">
+                    <DrinkButton icon={<Coffee />} onClick={() => book(e, 'kaffee')} label={`Kaffee für ${e.first_name}`} />
+                    <DrinkButton icon={<Leaf />} onClick={() => book(e, 'tee')} label={`Tee für ${e.first_name}`} />
+                  </div>
+                ) : <span />}
+                <div className="col-span-2 col-start-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
                   <span className="flex items-center gap-1.5">
-                    <span aria-hidden>☕</span>
+                    <Coffee className="size-3.5 text-muted-foreground" aria-hidden />
                     <Tally label="Kaffee" paid={c.kaffee} free={c.kaffeeFree} />
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span aria-hidden>🍵</span>
+                    <Leaf className="size-3.5 text-muted-foreground" aria-hidden />
                     <Tally label="Tee" paid={c.tee} free={c.teeFree} />
                   </span>
                 </div>
@@ -241,6 +236,7 @@ export function ListPage() {
             )
           })}
         </ul>
+        </Card>
       )}
 
       <AdminOnly>
@@ -250,17 +246,21 @@ export function ListPage() {
   )
 }
 
-function Stat({ icon, label, loading, children }: { icon: ReactNode; label: string; loading: boolean; children: ReactNode }) {
+function Stat({ label, loading, children }: { label: string; loading: boolean; children: ReactNode }) {
   return (
-    <Card>
-      <CardContent className="flex items-center gap-3 p-4">
-        <span className="text-primary [&_svg]:size-5">{icon}</span>
-        <div className="min-w-0">
-          <div className="truncate text-xs text-muted-foreground">{label}</div>
-          <div className="tabular text-lg font-semibold">{loading ? <Skeleton className="h-6 w-16" /> : children}</div>
-        </div>
-      </CardContent>
-    </Card>
+    <div className="min-w-0 px-4 py-3">
+      <div className="truncate text-xs text-muted-foreground">{label}</div>
+      <div className="tabular mt-0.5 text-xl font-medium">{loading ? <Skeleton className="h-7 w-16" /> : children}</div>
+    </div>
+  )
+}
+
+function DrinkButton({ icon, onClick, label }: { icon: ReactNode; onClick: () => void; label: string }) {
+  return (
+    <Button variant="outline" className="relative h-12 w-12 px-0 text-primary [&_svg]:size-5" onClick={onClick} aria-label={label}>
+      {icon}
+      <Plus className="absolute right-1.5 top-1.5 !size-3 text-muted-foreground" strokeWidth={2.5} />
+    </Button>
   )
 }
 

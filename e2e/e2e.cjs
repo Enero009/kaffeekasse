@@ -24,7 +24,7 @@ async function page(browser, sub, email) {
   return { p, token };
 }
 const row = (p, name) => p.locator('li', { hasText: name }).first();
-const balanceOf = async (p, name) => (await row(p, name).locator('span').first().innerText()).trim();
+const balanceOf = async (p, name) => (await row(p, name).getByTestId('balance').innerText()).trim();
 
 (async () => {
   const browser = await chromium.launch();
@@ -51,7 +51,7 @@ const balanceOf = async (p, name) => (await row(p, name).locator('span').first()
   await p.getByRole('button', { name: '🎂 Geburtstag' }).click();
   await p.screenshot({ path: `${OUT}/02-runde-dialog.png` });
   await p.getByRole('button', { name: 'Runde starten' }).click();
-  await p.getByText('Heute gibt Marcel Aigner Kaffee aus').waitFor();
+  await p.getByText('Marcel Aigner gibt heute Kaffee aus').waitFor();
   await p.waitForTimeout(500);
   const cashAfter = await p.locator('text=Kassenstand').locator('..').innerText();
   console.log('  Kasse:', cashBefore.replace(/\n/g, ' '), '→', cashAfter.replace(/\n/g, ' '));
@@ -109,11 +109,11 @@ const balanceOf = async (p, name) => (await row(p, name).locator('span').first()
   await v.p.getByText('Anna Zeller').waitFor();
   await v.p.waitForTimeout(500);
   check(!(await v.p.getByRole('button', { name: /Kaffee für/ }).count()), 'Viewer sieht keine Buchungs-Buttons');
-  check(await v.p.getByText('Heute gibt Marcel Aigner Kaffee aus').isVisible(), 'Banner auch für Viewer');
+  check(await v.p.getByText('Marcel Aigner gibt heute Kaffee aus').isVisible(), 'Banner auch für Viewer');
   check(!(await v.p.getByText('Kassenstand').count()), 'Viewer sieht keinen Kassenstand');
   check(!(await v.p.getByRole('link', { name: 'Verlauf' }).count()) && !(await v.p.getByRole('link', { name: 'Vorrat' }).count()), 'Viewer: keine Reiter Verlauf/Vorrat');
   check(await v.p.getByText(/^Kaffees seit /).isVisible(), 'Viewer: „Kaffees seit …“');
-  check(await v.p.getByText(/Letzter Stand:/).isVisible(), 'Viewer: „Letzter Stand“');
+  check(await v.p.getByText(/Letzter Stand/).isVisible(), 'Viewer: „Letzter Stand“');
   check(!(await v.p.getByRole('link', { name: 'Anna Zeller' }).count()), 'Viewer: Namen nicht anklickbar');
   await v.p.screenshot({ path: `${OUT}/07-liste-viewer.png` });
   await v.p.goto('http://localhost:5173/verlauf');

@@ -1,17 +1,25 @@
+import { Cake, Coffee, Hand, PartyPopper } from 'lucide-react'
 import { fullName } from '@/lib/names'
 import { occasion } from '@/lib/labels'
 import type { RoundOverview } from '@/lib/types'
 
+const ICONS = { geburtstag: Cake, einstand: PartyPopper, abschied: Hand, sonstiges: Coffee } as const
+
 export function RoundBanner({ round }: { round: RoundOverview }) {
   const o = occasion(round.occasion)
+  const Icon = ICONS[o.value] ?? Coffee
   return (
-    <div className="rounded-xl border border-gold/50 bg-gold/15 px-4 py-3">
-      <div className="font-semibold">
-        ☕ Heute gibt {fullName({ first_name: round.sponsor_first_name, last_name: round.sponsor_last_name })} Kaffee aus –{' '}
-        {o.emoji} {o.label}
-      </div>
-      <div className="text-sm text-muted-foreground">
-        Kaffee und Tee sind heute frei – bitte keine Striche machen{round.note ? ` · ${round.note}` : ''}
+    <div className="flex items-center gap-3 rounded-xl border border-gold/40 bg-gold/10 px-4 py-3">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gold/20 text-gold">
+        <Icon className="size-5" strokeWidth={1.75} />
+      </span>
+      <div className="min-w-0">
+        <div className="font-medium leading-snug">
+          {fullName({ first_name: round.sponsor_first_name, last_name: round.sponsor_last_name })} gibt heute Kaffee aus
+        </div>
+        <div className="text-sm text-muted-foreground">
+          {o.label} · heute keine Striche{round.note ? ` · ${round.note}` : ''}
+        </div>
       </div>
     </div>
   )

@@ -4,22 +4,22 @@
 
 /* Espresso-Braun + Crema-Beige */
 :root {
-  --background: #f6efe6;
+  --background: #f5f2ed;
   --foreground: #2a1a12;
-  --card: #fffaf4;
+  --card: #fffdfa;
   --card-foreground: #2a1a12;
   --primary: #4a2c1d;
   --primary-foreground: #fbf3e8;
-  --secondary: #eadbc8;
+  --secondary: #eee7dc;
   --secondary-foreground: #3b2418;
-  --muted: #efe4d6;
-  --muted-foreground: #7a6555;
+  --muted: #f0ebe3;
+  --muted-foreground: #7a6e63;
   --accent: #c8955c;
   --accent-foreground: #2a1a12;
   --destructive: #c0392b;
   --destructive-foreground: #ffffff;
-  --negative-bg: #fbe3df;
-  --border: #e2d2bf;
+  --negative-bg: #fbefec;
+  --border: #e7e0d6;
   --input: #dcc9b3;
   --ring: #a0703f;
   --gold: #c99a1e;
@@ -27,9 +27,9 @@
 }
 
 .dark {
-  --background: #17110d;
+  --background: #151210;
   --foreground: #f3e9dc;
-  --card: #221913;
+  --card: #1d1916;
   --card-foreground: #f3e9dc;
   --primary: #d9b38a;
   --primary-foreground: #1d130d;
@@ -41,8 +41,8 @@
   --accent-foreground: #1d130d;
   --destructive: #ef6a5a;
   --destructive-foreground: #1d130d;
-  --negative-bg: #3d1d19;
-  --border: #3a2c22;
+  --negative-bg: #2f1c19;
+  --border: #302a25;
   --input: #4a392c;
   --ring: #c8955c;
   --gold: #e3b53a;
